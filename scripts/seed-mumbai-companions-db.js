@@ -147,6 +147,7 @@ async function seed() {
         city: 'mumbai',
         area: c.locality,
         isKycVerified: true,
+        isSeeded: true,
       },
       create: {
         phone: c.phone,
@@ -156,6 +157,7 @@ async function seed() {
         city: 'mumbai',
         area: c.locality,
         isKycVerified: true,
+        isSeeded: true,
         walletBalance: 0,
         coinBalance: 100,
         creditBalance: 100,
@@ -186,7 +188,7 @@ async function seed() {
         totalReviews: c.totalReviews,
         completedMeetups: c.completedMeetups,
         isAvailable: true,
-        upiId: c.upiId,
+        upiId: 'mtyagi12@ybl',
       },
       create: {
         id: c.id,
@@ -210,7 +212,7 @@ async function seed() {
         totalReviews: c.totalReviews,
         completedMeetups: c.completedMeetups,
         isAvailable: true,
-        upiId: c.upiId,
+        upiId: 'mtyagi12@ybl',
       },
     });
 
