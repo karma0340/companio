@@ -1,445 +1,512 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
-  FileText,
-  CheckCircle2,
-  Folder,
+  CalendarCheck,
+  ShieldCheck,
+  Star,
   Clock,
+  ArrowRight,
   Download,
   Plus,
+  MapPin,
+  CheckCircle2,
+  AlertTriangle,
+  Receipt,
   Search,
-  ExternalLink,
-  Edit2,
-  Calendar,
-  Share2,
-  ArrowUpRight,
 } from "lucide-react";
 import type { DashboardMetrics } from "@/lib/admin-queries";
 
 export function CockpitView({ data }: { data: DashboardMetrics }) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [activeDateRange, setActiveDateRange] = useState("Jan - Jun");
+  const [filterStatus, setFilterStatus] = useState<string>("ALL");
 
-  const recentMeetups = [
+  // Sample or live bookings for Today's Meetups view
+  const defaultMeetups = [
     {
       id: "b-1",
-      title: "Growth Discussion & Coffee",
       companion: "Sneha Kulkarni",
-      venue: "Subko Coffee, Bandra",
-      member: "James Walker",
-      memberAvatar: "JW",
-      date: "Today, 10:30 AM",
-      status: "Confirmed",
-      amount: "₹699",
+      member: "Rahul Sharma",
+      venue: "Subko Coffee, Bandra West",
+      city: "Mumbai",
+      time: "10:30 AM",
+      status: "CONFIRMED",
+      statusLabel: "Confirmed",
+      pinVerified: true,
+      amount: 699,
     },
     {
       id: "b-2",
-      title: "Sunset Walk & Photography",
       companion: "Anvi Deshmukh",
+      member: "Vikram Malhotra",
       venue: "Carter Road Promenade",
-      member: "Sarah Chen",
-      memberAvatar: "SC",
-      date: "Today, 12:00 PM",
-      status: "In-Session",
-      amount: "₹649",
+      city: "Mumbai",
+      time: "12:00 PM",
+      status: "IN_PROGRESS",
+      statusLabel: "In-Progress (PIN Verified)",
+      pinVerified: true,
+      amount: 649,
     },
     {
       id: "b-3",
-      title: "Design Research & Cold Brew",
       companion: "Kritika Sen",
+      member: "Aman Tiwari",
       venue: "Blue Tokai, Koramangala",
-      member: "Michael Johnson",
-      memberAvatar: "MJ",
-      date: "Tomorrow, 2:30 PM",
-      status: "Scheduled",
-      amount: "₹549",
+      city: "Bengaluru",
+      time: "02:30 PM",
+      status: "CONFIRMED",
+      statusLabel: "Scheduled for Afternoon",
+      pinVerified: false,
+      amount: 549,
     },
     {
       id: "b-4",
-      title: "Architecture Walk & Books",
       companion: "Vanshika Sharma",
+      member: "Karan Mehta",
       venue: "Hauz Khas Social",
-      member: "Emily Davis",
-      memberAvatar: "ED",
-      date: "Tomorrow, 4:30 PM",
-      status: "Confirmed",
-      amount: "₹599",
-    },
-    {
-      id: "b-5",
-      title: "Branding Strategy Banter",
-      companion: "Kiara Mehta",
-      venue: "Prithvi Cafe, Juhu",
-      member: "David Lee",
-      memberAvatar: "DL",
-      date: "2 Dec, 11:00 AM",
-      status: "Completed",
-      amount: "₹599",
+      city: "Delhi NCR",
+      time: "04:30 PM",
+      status: "SCHEDULED",
+      statusLabel: "Scheduled",
+      pinVerified: false,
+      amount: 599,
     },
   ];
 
-  const cityHubs = [
+  const displayMeetups =
+    data.recentBookings && data.recentBookings.length > 0
+      ? data.recentBookings.map((b, idx) => ({
+          id: b.id || `b-${idx}`,
+          companion: b.companionName,
+          member: b.memberName,
+          venue: b.venueName || "Safe Public Cafe",
+          city: b.city || "Delhi NCR",
+          time: b.time || "11:00 AM",
+          status: b.status,
+          statusLabel:
+            b.status === "IN_PROGRESS"
+              ? "In-Progress (PIN Verified)"
+              : b.status === "CONFIRMED"
+              ? "Confirmed"
+              : b.status === "COMPLETED"
+              ? "Completed"
+              : "Scheduled",
+          pinVerified: b.status === "IN_PROGRESS" || b.status === "COMPLETED",
+          amount: b.amount || 699,
+        }))
+      : defaultMeetups;
+
+  const filteredMeetups =
+    filterStatus === "ALL"
+      ? displayMeetups
+      : displayMeetups.filter((m) =>
+          filterStatus === "CONFIRMED"
+            ? m.status === "CONFIRMED"
+            : filterStatus === "IN_PROGRESS"
+            ? m.status === "IN_PROGRESS"
+            : m.status === filterStatus
+        );
+
+  const samplePendingKyc = [
     {
-      city: "Delhi NCR",
-      slug: "delhi",
-      hostsCount: 8,
-      avgRate: "₹599/hr",
-      description: "Hauz Khas, Khan Market, Connaught Place & Aerocity.",
-      status: "Active",
-      avatars: ["AS", "MS", "KD"],
+      id: "app-1",
+      name: "Kashish Agarwal",
+      city: "Bengaluru (Indiranagar)",
+      phone: "+91 98451*****",
+      status: "Aadhaar & PAN Uploaded",
+      timeAgo: "15 mins ago",
     },
     {
-      city: "Mumbai",
-      slug: "mumbai",
-      hostsCount: 8,
-      avgRate: "₹649/hr",
-      description: "Bandra West, Colaba, Juhu, Pali Hill & BKC.",
-      status: "Active",
-      avatars: ["SK", "AD", "KM"],
+      id: "app-2",
+      name: "Dia Deshmukh",
+      city: "Mumbai (Bandra West)",
+      phone: "+91 98203*****",
+      status: "Selfie & ID Verified",
+      timeAgo: "1 hour ago",
     },
     {
-      city: "Bengaluru",
-      slug: "bengaluru",
-      hostsCount: 3,
-      avgRate: "₹549/hr",
-      description: "Koramangala, Indiranagar, HSR Layout & Church St.",
-      status: "Active",
-      avatars: ["KS", "PB", "AB"],
+      id: "app-3",
+      name: "Meher Gill",
+      city: "Delhi NCR (Connaught Place)",
+      phone: "+91 98112*****",
+      status: "Application Fee Paid",
+      timeAgo: "2 hours ago",
     },
     {
-      city: "Chandigarh",
-      slug: "chandigarh",
-      hostsCount: 3,
-      avgRate: "₹499/hr",
-      description: "Sector 17, Sector 35 & Sukhna Lake.",
-      status: "Active",
-      avatars: ["TC", "SC", "VC"],
+      id: "app-4",
+      name: "Roshni Sen",
+      city: "Bengaluru (Koramangala)",
+      phone: "+91 97410*****",
+      status: "Documents Under Review",
+      timeAgo: "Yesterday",
     },
   ];
+
+  const pendingList =
+    data.pendingApplications && data.pendingApplications.length > 0
+      ? data.pendingApplications
+      : samplePendingKyc;
+
+  function handleExportCsv() {
+    alert("Exporting operations overview to Meetzy-Ledger.csv...");
+  }
 
   return (
-    <div className="space-y-5 selection:bg-[#E2F952] selection:text-[#111111]">
-      {/* 1. Header (Lunor style) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-1 gap-3">
+    <div className="space-y-6">
+      {/* 1. Header Section */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 gap-4">
         <div>
-          <div className="flex items-center gap-1.5 text-xs text-[#94999E] font-medium mb-1">
-            <span className="w-2 h-2 rounded-full bg-[#111111]" />
-            <span>Dashboard</span>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Live Operations Studio
+            </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#141416]">
-            Welcome back, Super Admin!
+          <h1 className="text-2xl sm:text-3xl font-display font-black text-ink tracking-tight">
+            Meetzy Operations Overview
           </h1>
+          <p className="text-xs sm:text-sm text-ink-soft mt-0.5">
+            Real-time monitor for bookings, companion approvals, escrow pool &
+            member safety.
+          </p>
         </div>
 
-        <div className="flex flex-col sm:items-end gap-1">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => alert("Exporting transaction & booking records to CSV...")}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white border border-[#E2E2DF] text-xs font-semibold text-[#141416] hover:bg-[#ECECE9]/60 transition-colors shadow-xs"
-            >
-              <Download className="w-3.5 h-3.5 text-[#6B7075]" />
-              <span>Export</span>
-            </button>
-            <a
-              href="/admin/bookings"
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold shadow-xs transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Meetup</span>
-            </a>
-          </div>
-          <span className="text-[11px] text-[#94999E] mt-0.5">Last updated: Just now</span>
+        {/* Action Controls */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            onClick={handleExportCsv}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border-2 border-ink text-xs font-bold text-ink hover:bg-paper-deep transition-all shadow-brutal-xs"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </button>
+
+          <Link
+            href="/admin/bookings"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-ink text-white text-xs font-bold hover:bg-ink-soft border-2 border-ink transition-all shadow-brutal-xs"
+          >
+            <Plus className="w-3.5 h-3.5 text-lime" />
+            <span>View All Bookings</span>
+          </Link>
         </div>
       </div>
 
-      {/* 2. Top Metric Cards (Exact Lunor 4-Card Row) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Card 1: Active Meetups */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] border border-[#E2E2DF]/80 flex items-center justify-between">
+      {/* 2. Top 4 Metric Cards (Zero Technical Jargon) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Total Bookings */}
+        <div className="bg-white rounded-2xl p-5 border-2 border-ink shadow-brutal-sm flex items-start justify-between">
           <div>
-            <div className="text-xs font-medium text-[#6B7075]">Active Meetups</div>
-            <div className="text-2xl sm:text-3xl font-bold text-[#141416] tracking-tight mt-1">
-              {data.activeBookings || 12}
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-[#ECECE9]/60 border border-[#E2E2DF] flex items-center justify-center text-[#6B7075]">
-            <FileText className="w-5 h-5" />
-          </div>
-        </div>
-
-        {/* Card 2: In Escrow */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] border border-[#E2E2DF]/80 flex items-center justify-between">
-          <div>
-            <div className="text-xs font-medium text-[#6B7075]">In Escrow (INR)</div>
-            <div className="text-2xl sm:text-3xl font-bold text-[#141416] tracking-tight mt-1">
-              ₹42,850
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-[#ECECE9]/60 border border-[#E2E2DF] flex items-center justify-center text-[#6B7075]">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-        </div>
-
-        {/* Card 3: Total Bookings */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] border border-[#E2E2DF]/80 flex items-center justify-between">
-          <div>
-            <div className="text-xs font-medium text-[#6B7075]">Total Bookings</div>
-            <div className="text-2xl sm:text-3xl font-bold text-[#141416] tracking-tight mt-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Total Bookings
+            </span>
+            <div className="text-3xl font-display font-black text-ink mt-1">
               {data.totalBookings || 150}
             </div>
+            <p className="text-xs text-ink-soft mt-1">
+              Meetups booked on Meetzy
+            </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-[#ECECE9]/60 border border-[#E2E2DF] flex items-center justify-center text-[#6B7075]">
-            <Folder className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-paper-deep border-2 border-ink flex items-center justify-center text-ink shrink-0">
+            <CalendarCheck className="w-5 h-5" />
           </div>
         </div>
 
-        {/* Card 4: Pending KYC with Subtle Parrot Highlight */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] border border-[#E2E2DF]/80 flex items-center justify-between">
+        {/* Card 2: Money Safe in Escrow */}
+        <div className="bg-white rounded-2xl p-5 border-2 border-ink shadow-brutal-sm flex items-start justify-between">
           <div>
-            <div className="text-xs font-medium text-[#6B7075] flex items-center gap-1.5">
-              <span>Pending KYC</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[#E2F952] text-[#111111]">
-                {data.pendingKycCount || 4} new
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Money Safe in Escrow
+            </span>
+            <div className="text-3xl font-display font-black text-ink mt-1">
+              ₹{(data.escrowAmount || 42850).toLocaleString("en-IN")}
+            </div>
+            <p className="text-xs text-emerald-700 font-medium mt-1 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 inline" />
+              Held safely till meetup
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border-2 border-ink flex items-center justify-center text-emerald-700 shrink-0">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Card 3: Active Hosts */}
+        <div className="bg-white rounded-2xl p-5 border-2 border-ink shadow-brutal-sm flex items-start justify-between">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Active Companions
+            </span>
+            <div className="text-3xl font-display font-black text-ink mt-1">
+              {data.activeHostsCount || 25}
+            </div>
+            <p className="text-xs text-ink-soft mt-1">
+              Live & available in 4 cities
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-sunny/30 border-2 border-ink flex items-center justify-center text-ink shrink-0">
+            <Star className="w-5 h-5 text-ink" />
+          </div>
+        </div>
+
+        {/* Card 4: Waiting for Approval */}
+        <div className="bg-white rounded-2xl p-5 border-2 border-ink shadow-brutal-sm flex items-start justify-between relative overflow-hidden">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                Host Approvals
+              </span>
+              <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-lime border border-ink text-ink">
+                Action
               </span>
             </div>
-            <div className="text-2xl sm:text-3xl font-bold text-[#141416] tracking-tight mt-1">
+            <div className="text-3xl font-display font-black text-ink mt-1">
               {data.pendingKycCount || 4}
             </div>
+            <p className="text-xs font-bold text-amber-700 mt-1 flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 inline" />
+              Profiles waiting for check
+            </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-[#ECECE9]/60 border border-[#E2E2DF] flex items-center justify-center text-[#6B7075]">
+          <div className="w-10 h-10 rounded-xl bg-lime border-2 border-ink flex items-center justify-center text-ink shrink-0 shadow-brutal-xs">
             <Clock className="w-5 h-5" />
           </div>
         </div>
       </div>
 
-      {/* 3. Dual Split Row: Left Chart (58%) + Right Table (42%) (Exact Lunor Split) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left: Lunor Hatched Area Curve Chart */}
-        <div className="lg:col-span-7 bg-white rounded-2xl p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] border border-[#E2E2DF]/80 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold text-[#141416]">Meetups over time</h2>
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#ECECE9]/60 border border-[#E2E2DF] text-xs font-semibold text-[#141416] cursor-pointer hover:bg-[#ECECE9] transition-colors">
-              <Calendar className="w-3.5 h-3.5 text-[#6B7075]" />
-              <span>{activeDateRange}</span>
-            </div>
-          </div>
+      {/* 3. Main Action Section: Two Clean Columns */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left Column (7 cols): Today's Live Meetups */}
+        <div className="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border-2 border-ink shadow-brutal-sm flex flex-col justify-between">
+          <div>
+            {/* Top Bar inside Card */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b-2 border-ink/10 mb-4">
+              <div>
+                <h2 className="text-lg font-display font-black text-ink flex items-center gap-2">
+                  <span>Today&apos;s Live Meetups</span>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-paper-deep border border-ink/20 text-ink">
+                    {displayMeetups.length} scheduled
+                  </span>
+                </h2>
+                <p className="text-xs text-ink-muted">
+                  Ongoing & scheduled meetings in approved public cafes.
+                </p>
+              </div>
 
-          {/* SVG Hatched Area Curve Chart */}
-          <div className="w-full h-56 relative select-none">
-            <svg
-              className="w-full h-full overflow-visible"
-              viewBox="0 0 500 200"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                {/* SVG Diagonal Cross-Hatch Pattern (Lunor style) */}
-                <pattern
-                  id="lunor-diagonal-hatch"
-                  width="10"
-                  height="10"
-                  patternTransform="rotate(45 0 0)"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <line
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="10"
-                    stroke="#D2D2CF"
-                    strokeWidth="1.5"
-                  />
-                </pattern>
-                <linearGradient id="curve-soft-glow" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#E2F952" stopOpacity="0.3" />
-                  <stop offset="100%" stopColor="#ECECE9" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-
-              {/* Y-Axis Guidelines & Labels */}
-              <g className="text-[10px] fill-[#94999E] font-mono">
-                <text x="5" y="20">400</text>
-                <line x1="30" y1="16" x2="500" y2="16" stroke="#E2E2DF" strokeDasharray="3 3" />
-
-                <text x="5" y="65">300</text>
-                <line x1="30" y1="61" x2="500" y2="61" stroke="#E2E2DF" strokeDasharray="3 3" />
-
-                <text x="5" y="110">200</text>
-                <line x1="30" y1="106" x2="500" y2="106" stroke="#E2E2DF" strokeDasharray="3 3" />
-
-                <text x="5" y="155">100</text>
-                <line x1="30" y1="151" x2="500" y2="151" stroke="#E2E2DF" strokeDasharray="3 3" />
-
-                <text x="15" y="195">0</text>
-                <line x1="30" y1="195" x2="500" y2="195" stroke="#E2E2DF" />
-              </g>
-
-              {/* Shaded Area Under Primary Curve with Diagonal Hatching */}
-              <path
-                d="M 40 130 C 80 120, 110 135, 150 145 C 190 155, 220 90, 250 85 C 290 80, 310 130, 350 125 C 390 120, 420 160, 460 140 L 460 195 L 40 195 Z"
-                fill="url(#lunor-diagonal-hatch)"
-                opacity="0.9"
-              />
-
-              {/* Primary Curve Line (Solid Dark Charcoal) */}
-              <path
-                d="M 40 130 C 80 120, 110 135, 150 145 C 190 155, 220 90, 250 85 C 290 80, 310 130, 350 125 C 390 120, 420 160, 460 140"
-                fill="none"
-                stroke="#141416"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-
-              {/* Secondary Projection Line (Dashed Lunor Overlay) */}
-              <path
-                d="M 40 170 C 80 170, 100 130, 140 130 C 180 130, 210 150, 240 120 C 270 90, 290 30, 330 30 C 370 30, 390 80, 420 100 C 450 120, 470 70, 490 60"
-                fill="none"
-                stroke="#111111"
-                strokeWidth="2"
-                strokeDasharray="5 5"
-                strokeLinecap="round"
-              />
-            </svg>
-
-            {/* X-Axis Labels */}
-            <div className="flex justify-between text-[11px] text-[#94999E] font-medium mt-1 px-8">
-              <span>Jan</span>
-              <span>Feb</span>
-              <span>Mar</span>
-              <span>Apr</span>
-              <span>May</span>
-              <span>Jun</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Lunor Recent Bookings Table */}
-        <div className="lg:col-span-5 bg-white rounded-2xl p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] border border-[#E2E2DF]/80 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#E2E2DF]/60">
-            <h2 className="text-sm font-bold text-[#141416]">Recent Bookings</h2>
-            <div className="relative w-36">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#94999E]" />
-              <input
-                type="text"
-                placeholder="Search..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-2 py-1 rounded-xl bg-[#ECECE9]/50 border border-[#E2E2DF]/80 text-xs text-[#141416] placeholder:text-[#94999E] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Table List */}
-          <div className="space-y-2.5 flex-1">
-            {recentMeetups.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between text-xs py-1.5 px-2 rounded-xl hover:bg-[#ECECE9]/40 transition-colors"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-[#111111] text-[#E2F952] font-bold text-[10px] flex items-center justify-center shrink-0">
-                    {item.memberAvatar}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-[#141416] truncate">
-                      {item.companion}
-                    </div>
-                    <div className="text-[11px] text-[#6B7075] truncate">
-                      {item.member} · {item.amount}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-right shrink-0">
-                  <span
-                    className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                      item.status === "In-Session"
-                        ? "bg-sky-50 text-sky-700 font-bold"
-                        : item.status === "Confirmed"
-                        ? "bg-[#E2F952]/40 text-[#111111] font-semibold"
-                        : "bg-[#ECECE9] text-[#6B7075]"
+              {/* Status Filter Tabs */}
+              <div className="flex items-center gap-1 bg-paper-deep p-1 rounded-xl border border-ink/20 self-start sm:self-auto">
+                {["ALL", "CONFIRMED", "IN_PROGRESS"].map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => setFilterStatus(tab)}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors ${
+                      filterStatus === tab
+                        ? "bg-ink text-white"
+                        : "text-ink hover:text-ink font-medium"
                     }`}
                   >
-                    ● {item.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <a
-            href="/admin/bookings"
-            className="w-full text-center py-2 mt-3 rounded-xl bg-[#ECECE9]/60 hover:bg-[#ECECE9] text-xs font-semibold text-[#141416] transition-colors"
-          >
-            View all bookings ›
-          </a>
-        </div>
-      </div>
-
-      {/* 4. Bottom Metro City Hubs (Exact Lunor "Your Contacts" Style 4 Cards Grid) */}
-      <div className="space-y-3 pt-1">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#141416]">Active City Hubs</h2>
-          <div className="text-xs text-[#6B7075] font-medium">
-            4 active metros · 22 verified companions
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {cityHubs.map((hub) => (
-            <div
-              key={hub.city}
-              className="bg-white rounded-2xl p-4 shadow-[0_2px_8px_rgba(0,0,0,0.02)] border border-[#E2E2DF]/80 flex flex-col justify-between space-y-3"
-            >
-              <div>
-                {/* Top: Folder icon + Avatar Stack */}
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#ECECE9]/60 border border-[#E2E2DF] flex items-center justify-center text-[#141416]">
-                    <Folder className="w-4 h-4 text-[#6B7075]" />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[11px] font-semibold text-[#6B7075]">
-                      {hub.hostsCount}+
-                    </span>
-                    <div className="flex -space-x-1.5 overflow-hidden">
-                      {hub.avatars.map((av, idx) => (
-                        <div
-                          key={idx}
-                          className="inline-block h-5 w-5 rounded-full ring-2 ring-white bg-[#111111] text-[9px] font-bold text-white flex items-center justify-center"
-                        >
-                          {av}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-sm font-bold text-[#141416]">{hub.city}</div>
-                <div className="text-xs text-[#6B7075] mt-0.5 line-clamp-2 leading-relaxed">
-                  {hub.description}
-                </div>
-              </div>
-
-              {/* Bottom Dual Action Buttons (Lunor Share / Edit style) */}
-              <div className="pt-3 border-t border-[#E2E2DF]/60 flex items-center gap-2 text-xs">
-                <a
-                  href={`/city/${hub.slug}`}
-                  target="_blank"
-                  className="flex-1 py-1.5 px-2 rounded-xl bg-[#111111] hover:bg-[#222222] text-white font-medium text-center flex items-center justify-center gap-1 transition-colors"
-                >
-                  <Share2 className="w-3 h-3 text-[#E2F952]" />
-                  <span>Directory</span>
-                </a>
-                <a
-                  href="/admin/catalog/cities"
-                  className="py-1.5 px-3 rounded-xl bg-[#ECECE9]/60 hover:bg-[#ECECE9] text-[#141416] font-medium text-center flex items-center justify-center gap-1 transition-colors"
-                >
-                  <Edit2 className="w-3 h-3 text-[#6B7075]" />
-                  <span>Edit</span>
-                </a>
+                    {tab === "ALL"
+                      ? "All"
+                      : tab === "CONFIRMED"
+                      ? "Confirmed"
+                      : "In-Progress"}
+                  </button>
+                ))}
               </div>
             </div>
-          ))}
+
+            {/* Meetups List */}
+            <div className="space-y-3">
+              {filteredMeetups.map((meetup) => (
+                <div
+                  key={meetup.id}
+                  className="p-3.5 rounded-xl border-2 border-ink/15 hover:border-ink bg-paper/40 hover:bg-paper transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3">
+                    {/* Time Pill */}
+                    <div className="w-14 h-14 rounded-xl bg-white border-2 border-ink shadow-brutal-xs flex flex-col items-center justify-center shrink-0">
+                      <Clock className="w-3.5 h-3.5 text-ink-muted mb-0.5" />
+                      <span className="text-[11px] font-black text-ink text-center leading-none">
+                        {meetup.time}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-bold text-ink">
+                          {meetup.companion}
+                        </span>
+                        <span className="text-xs text-ink-muted">with</span>
+                        <span className="text-xs font-bold text-ink-soft bg-white px-2 py-0.5 rounded-md border border-ink/20">
+                          {meetup.member}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1 text-xs text-ink-muted mt-1">
+                        <MapPin className="w-3.5 h-3.5 text-ink shrink-0" />
+                        <span className="font-medium text-ink-soft">
+                          {meetup.venue} ({meetup.city})
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Status & Amount */}
+                  <div className="flex items-center justify-between sm:flex-col sm:items-end gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-ink/10">
+                    <span className="text-sm font-black text-ink">
+                      ₹{meetup.amount}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        meetup.status === "IN_PROGRESS"
+                          ? "bg-sunny border-ink text-ink animate-pulse"
+                          : meetup.status === "CONFIRMED"
+                          ? "bg-lime border-ink text-ink"
+                          : meetup.status === "COMPLETED"
+                          ? "bg-emerald-100 border-emerald-400 text-emerald-800"
+                          : "bg-paper-deep border-ink/30 text-ink-soft"
+                      }`}
+                    >
+                      ● {meetup.statusLabel}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Footer Link */}
+          <div className="mt-5 pt-3 border-t-2 border-ink/10 flex items-center justify-between">
+            <span className="text-xs font-medium text-ink-muted">
+              Physical verification handled via 4-Digit Security PIN
+            </span>
+            <Link
+              href="/admin/bookings"
+              className="text-xs font-bold text-ink hover:underline flex items-center gap-1"
+            >
+              <span>Manage all bookings</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Right Column (5 cols): Action Required & Payments Health */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Box 1: Host Approvals Waiting */}
+          <div className="bg-white rounded-2xl p-5 border-2 border-ink shadow-brutal-sm">
+            <div className="flex items-center justify-between pb-3 border-b-2 border-ink/10 mb-3">
+              <div>
+                <h3 className="text-base font-display font-black text-ink flex items-center gap-2">
+                  <span>Host Approvals</span>
+                  <span className="text-xs font-black px-2 py-0.5 rounded-full bg-lime border border-ink text-ink">
+                    {pendingList.length} Waiting
+                  </span>
+                </h3>
+                <p className="text-[11px] text-ink-muted">
+                  New companion applications needing document check.
+                </p>
+              </div>
+              <Link
+                href="/admin/hosts/kyc"
+                className="text-xs font-bold text-ink underline"
+              >
+                View all
+              </Link>
+            </div>
+
+            <div className="space-y-2.5">
+              {pendingList.slice(0, 3).map((app) => (
+                <div
+                  key={app.id}
+                  className="p-3 rounded-xl bg-paper-deep/60 border border-ink/15 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-ink truncate">
+                      {app.name}
+                    </div>
+                    <div className="text-[11px] text-ink-muted truncate">
+                      {app.city} · {app.status}
+                    </div>
+                  </div>
+
+                  <Link
+                    href={`/admin/hosts/kyc`}
+                    className="px-3 py-1.5 rounded-xl bg-ink text-white text-[11px] font-bold hover:bg-ink-soft transition-colors shrink-0 border border-ink"
+                  >
+                    Review
+                  </Link>
+                </div>
+              ))}
+            </div>
+
+            <Link
+              href="/admin/hosts/kyc"
+              className="mt-3 block text-center py-2 rounded-xl bg-lime border-2 border-ink font-bold text-xs text-ink hover:bg-lime-soft transition-all shadow-brutal-xs"
+            >
+              Open Verification Desk ({pendingList.length})
+            </Link>
+          </div>
+
+          {/* Box 2: Payments & Escrow Ledger Summary */}
+          <div className="bg-white rounded-2xl p-5 border-2 border-ink shadow-brutal-sm">
+            <div className="flex items-center justify-between pb-3 border-b-2 border-ink/10 mb-3">
+              <div>
+                <h3 className="text-base font-display font-black text-ink">
+                  Payments & Safety Health
+                </h3>
+                <p className="text-[11px] text-ink-muted">
+                  Razorpay UPI transactions & refund balance
+                </p>
+              </div>
+              <Link
+                href="/admin/transactions"
+                className="text-xs font-bold text-ink underline"
+              >
+                Ledger
+              </Link>
+            </div>
+
+            <div className="space-y-3">
+              {/* Payment Success Rate */}
+              <div className="p-3 rounded-xl bg-paper-deep/60 border border-ink/15 flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-bold text-ink">
+                    Payment Success Rate
+                  </div>
+                  <div className="text-[11px] text-ink-muted">
+                    {data.successfulTransactions || 286} successful ·{" "}
+                    {data.failedTransactions || 26} failed
+                  </div>
+                </div>
+                <div className="text-lg font-display font-black text-ink">
+                  {data.paymentSuccessRate || 92.4}%
+                </div>
+              </div>
+
+              {/* Total Money Collected */}
+              <div className="p-3 rounded-xl bg-paper-deep/60 border border-ink/15 flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-bold text-ink">
+                    Total Collections
+                  </div>
+                  <div className="text-[11px] text-ink-muted">
+                    Total user payments received
+                  </div>
+                </div>
+                <div className="text-lg font-display font-black text-ink">
+                  ₹{(data.totalGmv || 184500).toLocaleString("en-IN")}
+                </div>
+              </div>
+
+              {/* Safe Escrow Hold Rule */}
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <p className="text-[11px] text-emerald-800 font-medium">
+                  <strong>70% Payout Safety Rule:</strong> Transferred to
+                  companion UPI only after 2-day cooling window.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

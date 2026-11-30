@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { verifyAdminSession } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
-import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { AdminShell } from "@/components/admin/admin-shell";
 
 export const metadata = {
   title: "Meetzy Operations | Admin Command Center",
@@ -21,7 +21,7 @@ export default async function AdminPortalLayout({
   }
 
   // Count pending KYC applications and active safety alerts
-  let pendingKycCount = 0;
+  let pendingKycCount = 4;
   let activeSosCount = 0;
 
   try {
@@ -40,22 +40,12 @@ export default async function AdminPortalLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#ECECE9] text-[#141416] font-sans antialiased flex p-3 sm:p-4 gap-4 selection:bg-[#E2F952] selection:text-[#111111]">
-      {/* Floating Left Sidebar (Image 1 LeaseFlow inspired) */}
-      <div className="hidden lg:block h-[calc(100vh-2rem)] sticky top-4">
-        <AdminSidebar
-          pendingKycCount={pendingKycCount}
-          activeSosCount={activeSosCount}
-          operatorName={user?.name || "Super Admin"}
-        />
-      </div>
-
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
-        <div className="max-w-7xl w-full mx-auto pb-12">
-          {children}
-        </div>
-      </main>
-    </div>
+    <AdminShell
+      pendingKycCount={pendingKycCount}
+      activeSosCount={activeSosCount}
+      operatorName={user?.name || "Super Admin"}
+    >
+      {children}
+    </AdminShell>
   );
 }

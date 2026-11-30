@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, ArrowRight, Lock, KeyRound, AlertCircle, Sparkles } from "lucide-react";
+import { ShieldCheck, ArrowRight, KeyRound, AlertCircle, Sparkles } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -13,7 +13,7 @@ export default function AdminLoginPage() {
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!passcode.trim()) {
-      setError("Please enter the operator passcode.");
+      setError("Please enter the admin passcode.");
       return;
     }
 
@@ -29,14 +29,14 @@ export default function AdminLoginPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setError(data.error || "Invalid operator passcode.");
+        setError(data.error || "Invalid passcode.");
         setLoading(false);
         return;
       }
 
       router.push("/admin");
       router.refresh();
-    } catch (err: any) {
+    } catch {
       setError("Network error. Please try again.");
       setLoading(false);
     }
@@ -47,46 +47,46 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#ECECE9] flex items-center justify-center p-4 sm:p-6 font-sans">
+    <div className="min-h-screen bg-paper flex items-center justify-center p-4 sm:p-6 font-sans selection:bg-lime selection:text-ink">
       <div className="w-full max-w-md">
         {/* Top Brand Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#E2F952] text-[#111111] text-xs font-semibold uppercase tracking-wider mb-3 shadow-sm">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-lime border-2 border-ink text-ink text-xs font-black uppercase tracking-wider mb-3 shadow-brutal-xs">
             <ShieldCheck className="w-4 h-4" />
             <span>Meetzy Club Internal Operations</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#141416] tracking-tight">
-            Admin Back-Office
+          <h1 className="text-3xl font-display font-black text-ink tracking-tight">
+            Admin Studio Sign In
           </h1>
-          <p className="text-sm text-[#6B7075] mt-1">
-            Sign in with authorized operator credentials to access the live command center.
+          <p className="text-xs sm:text-sm text-ink-soft mt-1">
+            Sign in with authorized operator passcode to access the operations dashboard.
           </p>
         </div>
 
         {/* Main Card */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.06)] border border-[#E2E2DF]/80">
+        <div className="bg-white rounded-2xl p-6 sm:p-8 border-2 border-ink shadow-brutal">
           <form onSubmit={handleLogin} className="space-y-5">
             {error && (
-              <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm flex items-center gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+              <div className="p-3 rounded-xl bg-danger-soft border-2 border-danger text-danger text-xs font-bold flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 text-danger" />
                 <span>{error}</span>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-[#6B7075] uppercase tracking-wider mb-2">
+              <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-2">
                 Operator Security Passcode
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#6B7075]">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted">
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <input
                   type="password"
-                  placeholder="Enter operator key"
+                  placeholder="Enter passcode"
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#E4E4E1]/40 border border-[#E2E2DF] text-[#141416] placeholder:text-[#94999E] text-sm focus:outline-none focus:ring-2 focus:ring-[#111111] transition-all"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-paper-deep border-2 border-ink text-ink placeholder:text-ink-muted text-sm font-medium focus:outline-none focus:bg-white transition-all"
                   autoFocus
                 />
               </div>
@@ -95,35 +95,35 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 px-4 rounded-2xl bg-[#111111] hover:bg-[#222222] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-md disabled:opacity-50"
+              className="w-full py-3.5 px-4 rounded-xl bg-ink hover:bg-ink-soft text-white text-sm font-bold flex items-center justify-center gap-2 border-2 border-ink shadow-brutal-sm transition-all disabled:opacity-50"
             >
               {loading ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>
-                  <span>Enter Operations Portal</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>Open Operations Portal</span>
+                  <ArrowRight className="w-4 h-4 text-lime" />
                 </>
               )}
             </button>
           </form>
 
-          {/* Quick Demo Operator Key Button */}
-          <div className="mt-6 pt-5 border-t border-[#E2E2DF]/60 text-center">
+          {/* Quick Demo Key Helper */}
+          <div className="mt-6 pt-5 border-t-2 border-ink/10 text-center">
             <button
               type="button"
               onClick={handleQuickPass}
-              className="inline-flex items-center gap-1.5 text-xs text-[#6B7075] hover:text-[#111111] font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs text-ink-soft hover:text-ink font-bold transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#A5C81C]" />
-              <span>Use master dev key: <code className="bg-[#E4E4E1] px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold text-[#111111]">meetzy@admin2026</code></span>
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span>Fill master key: <code className="bg-paper-deep px-1.5 py-0.5 rounded border border-ink/20 text-[11px] font-mono text-ink">meetzy@admin2026</code></span>
             </button>
           </div>
         </div>
 
         {/* Footer info */}
-        <div className="text-center mt-6 text-xs text-[#94999E]">
-          Protected by Meetzy Enterprise RBAC & Audit Trails
+        <div className="text-center mt-6 text-xs text-ink-muted">
+          Protected internal system for Meetzy authorized team members only.
         </div>
       </div>
     </div>
