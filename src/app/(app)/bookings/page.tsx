@@ -17,6 +17,7 @@ import {
   Star,
   Loader2,
   Check,
+  User,
 } from 'lucide-react';
 import { StatusPulse } from '@/components/ui/status-pulse';
 import { Navbar } from '@/components/layout/navbar';
@@ -232,14 +233,8 @@ export default function MemberBookingsPage() {
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-brutal-sm">
                       <div className="flex items-center gap-3">
-                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-brutal bg-paper-deep">
-                          <Image
-                            src={booking.companion.avatarUrl || '/avatars/female.svg'}
-                            alt={booking.companion.name}
-                            fill
-                            sizes="56px"
-                            className="object-cover"
-                          />
+                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-brutal bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 shadow-brutal-xs flex items-center justify-center">
+                          <User className="w-7 h-7 text-ink/70" />
                         </div>
                         <div>
                           <h2 className="font-display text-xl font-black text-ink">
@@ -365,14 +360,8 @@ export default function MemberBookingsPage() {
                     className="rounded-2xl border-brutal bg-white p-6 shadow-brutal flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border-brutal bg-paper-deep">
-                        <Image
-                          src={b.companion.avatarUrl || '/avatars/female.svg'}
-                          alt={b.companion.name}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
+                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border-brutal bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 shadow-brutal-xs flex items-center justify-center">
+                        <User className="w-6 h-6 text-ink/70" />
                       </div>
                       <div>
                         <h3 className="font-display text-base font-black text-ink">

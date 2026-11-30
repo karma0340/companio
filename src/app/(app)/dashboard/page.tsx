@@ -709,17 +709,9 @@ function DashboardContent() {
                   className="rounded-2xl border-2 border-ink bg-white p-4 shadow-brutal-xs flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    {comp.avatarUrl ? (
-                      <img
-                        src={comp.avatarUrl}
-                        alt={comp.displayName}
-                        className="h-14 w-14 rounded-xl border-2 border-ink object-cover shrink-0"
-                      />
-                    ) : (
-                      <div className="h-14 w-14 rounded-xl border-2 border-ink bg-sunny flex items-center justify-center font-display text-lg font-black shrink-0">
-                        {comp.displayName.charAt(0)}
-                      </div>
-                    )}
+                    <div className="relative h-14 w-14 rounded-xl border-2 border-ink bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 shadow-brutal-xs flex items-center justify-center shrink-0">
+                      <User className="w-6 h-6 text-ink/70" />
+                    </div>
                     <div className="min-w-0">
                       <h3 className="font-display text-base font-black text-ink truncate">
                         {comp.displayName}

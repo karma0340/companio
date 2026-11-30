@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { MessageSquare, ShieldCheck, MapPin, Clock, ArrowRight, Sparkles, Loader2 } from "lucide-react";
+import { MessageSquare, ShieldCheck, MapPin, Clock, ArrowRight, Sparkles, Loader2, User } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { BookingRecord } from "@/lib/bookings";
@@ -110,19 +110,8 @@ export default function ChatIndexPage() {
                   className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border-brutal bg-white p-5 shadow-brutal transition hover:shadow-brutal-lg"
                 >
                   <div className="flex items-center gap-4 min-w-0">
-                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-ink bg-paper-deep flex items-center justify-center">
-                      {isHostViewer ? (
-                        <span className="font-display text-lg font-black text-ink">
-                          {partnerName.charAt(0).toUpperCase()}
-                        </span>
-                      ) : (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={b.companionAvatar}
-                          alt={partnerName}
-                          className="h-full w-full object-cover"
-                        />
-                      )}
+                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-ink bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 shadow-brutal-xs flex items-center justify-center">
+                      <User className="w-6 h-6 text-ink/70" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
