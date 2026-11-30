@@ -70,26 +70,6 @@ const config: Config = {
           black: "#141414",
           bg: "#FFF8EE",
         },
-
-        // Meetzy Admin Portal Design Tokens (LeaseFlow + Lunor Theme)
-        admin: {
-          canvas: "#ECECE9",
-          surface: "#E4E4E1",
-          card: "#FFFFFF",
-          parrot: {
-            DEFAULT: "#E2F952",
-            hover: "#EFFC85",
-            muted: "#D4F639",
-            glow: "rgba(226, 249, 82, 0.25)",
-          },
-          obsidian: "#111111",
-          border: "#E2E2DF",
-          text: {
-            primary: "#141416",
-            secondary: "#6B7075",
-            muted: "#94999E",
-          },
-        },
       },
       fontFamily: {
         display: ["var(--font-bricolage)", "Outfit", "ui-sans-serif", "system-ui", "sans-serif"],
