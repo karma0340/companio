@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { X, MapPin, Star, Languages, Calendar, ShieldCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { X, MapPin, Star, Languages, Calendar, ShieldCheck, ArrowRight, CheckCircle2, User } from 'lucide-react';
 import { Companion } from '@/lib/types';
 import { ACTIVITIES } from '@/lib/data/activities';
 import { formatRupees } from '@/lib/utils';
@@ -96,20 +96,12 @@ export function CompareModal({
                 <div className="space-y-4">
                   {/* Photo & Name */}
                   <div className="flex items-center gap-3 pr-8">
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-ink bg-paper-deep">
-                      <Image
-                        src={
-                          comp.blurredAvatarUrl ||
-                          comp.avatarUrl ||
-                          (comp.gender === 'male'
-                            ? 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/aarav-mum.jpg'
-                            : 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/ananya-del.jpg')
-                        }
-                        alt={comp.name}
-                        fill
-                        sizes="64px"
-                        className="object-cover blur-md scale-110"
-                      />
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-ink bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 flex items-center justify-center">
+                      <div className="absolute -top-3 -left-3 w-10 h-10 rounded-full bg-rose-400/40 blur-md" />
+                      <div className="absolute -bottom-3 -right-3 w-10 h-10 rounded-full bg-purple-400/40 blur-md" />
+                      <div className="relative z-10 w-8 h-8 rounded-lg border border-ink/20 bg-white/40 backdrop-blur-xs flex items-center justify-center">
+                        <User className="w-4 h-4 text-ink/70" />
+                      </div>
                     </div>
                     <div className="min-w-0">
                       <h3 className="font-display text-lg font-black text-ink truncate">

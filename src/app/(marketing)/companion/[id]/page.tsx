@@ -14,6 +14,7 @@ import {
   Clock,
   HeartHandshake,
   Users,
+  User,
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
@@ -145,16 +146,13 @@ export default async function CompanionProfilePage({ params }: CompanionProfileP
               {/* Profile Header Card */}
               <div className="rounded-3xl border-brutal bg-white p-6 sm:p-8 shadow-brutal space-y-6">
                 <div className="flex flex-col sm:flex-row gap-6 items-start">
-                  {/* Avatar */}
-                  <div className="relative h-28 w-28 sm:h-36 sm:w-36 shrink-0 overflow-hidden rounded-2xl border-brutal bg-paper-deep shadow-brutal-sm">
-                    <Image
-                      src={companion.avatarUrl}
-                      alt={companion.name}
-                      fill
-                      sizes="(max-width: 640px) 112px, 144px"
-                      className="object-cover blur-md scale-110"
-                      priority
-                    />
+                  {/* Blurred Avatar Placeholder */}
+                  <div className="relative h-28 w-28 sm:h-36 sm:w-36 shrink-0 overflow-hidden rounded-2xl border-brutal bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 shadow-brutal-sm flex items-center justify-center">
+                    <div className="absolute -top-6 -left-6 w-24 h-24 rounded-full bg-rose-400/40 blur-xl" />
+                    <div className="absolute -bottom-6 -right-6 w-24 h-24 rounded-full bg-purple-400/40 blur-xl" />
+                    <div className="relative z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border-2 border-ink/20 bg-white/40 backdrop-blur-md shadow-brutal-xs flex items-center justify-center">
+                      <User className="w-8 h-8 sm:w-9 sm:h-9 text-ink/70" />
+                    </div>
                   </div>
 
                   {/* Identity Info */}

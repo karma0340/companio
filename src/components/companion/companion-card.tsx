@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { MapPin, Bookmark, Languages, Plus, Check } from 'lucide-react';
+import { MapPin, Bookmark, Languages, Plus, Check, User } from 'lucide-react';
 import { Companion } from '@/lib/types';
 import { ACTIVITIES } from '@/lib/data/activities';
 import { formatRupees } from '@/lib/utils';
@@ -49,15 +48,21 @@ export function CompanionCard({
   const isCompared =
     isAuthenticated && (externalCompared !== undefined ? externalCompared : compareIds.includes(companion.id));
 
-  const defaultFallback =
-    companion.gender === 'male'
-      ? 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/aarav-mum.jpg'
-      : 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/ananya-del.jpg';
-  const [imgSrc, setImgSrc] = useState(companion.blurredAvatarUrl || companion.avatarUrl || defaultFallback);
-
-  useEffect(() => {
-    setImgSrc(companion.blurredAvatarUrl || companion.avatarUrl || defaultFallback);
-  }, [companion.blurredAvatarUrl, companion.avatarUrl, defaultFallback]);
+  // Determine a deterministic vibrant blur palette so cards are colorful and never empty
+  const blurPalettes = [
+    { bg: 'from-amber-200 via-rose-200 to-purple-200', orb1: 'bg-rose-400/40', orb2: 'bg-purple-400/40', orb3: 'bg-amber-300/50' },
+    { bg: 'from-emerald-200 via-teal-200 to-cyan-200', orb1: 'bg-emerald-400/40', orb2: 'bg-cyan-400/40', orb3: 'bg-teal-300/50' },
+    { bg: 'from-violet-200 via-fuchsia-200 to-pink-200', orb1: 'bg-fuchsia-400/40', orb2: 'bg-violet-400/40', orb3: 'bg-pink-300/50' },
+    { bg: 'from-sky-200 via-indigo-200 to-blue-200', orb1: 'bg-indigo-400/40', orb2: 'bg-sky-400/40', orb3: 'bg-blue-300/50' },
+    { bg: 'from-lime-200 via-emerald-200 to-yellow-200', orb1: 'bg-lime-400/40', orb2: 'bg-emerald-400/40', orb3: 'bg-yellow-300/50' },
+    { bg: 'from-orange-200 via-amber-200 to-rose-200', orb1: 'bg-orange-400/40', orb2: 'bg-rose-400/40', orb3: 'bg-amber-300/50' },
+  ];
+  let hash = 0;
+  for (let i = 0; i < companion.id.length; i++) {
+    hash = (hash << 5) - hash + companion.id.charCodeAt(i);
+    hash |= 0;
+  }
+  const palette = blurPalettes[Math.abs(hash) % blurPalettes.length];
 
   const redirectToLogin = (actionLabel: string) => {
     toast({
@@ -171,22 +176,20 @@ export function CompanionCard({
   return (
     <div className="group relative flex flex-col justify-between rounded-2xl border-2 border-ink bg-white p-3 shadow-brutal hover:shadow-brutal-lg transition-all duration-200">
       <div>
-        {/* Large Prominent Clear Photo with Embedded Name & City Overlay */}
+        {/* Abstract Colorful Blurred Container with Embedded Name & City Overlay */}
         <Link href={`/companions/${companion.id}`} className="block">
-          <div className="relative aspect-[3.2/4] w-full overflow-hidden rounded-xl border-2 border-ink bg-paper-deep">
-            <Image
-              src={imgSrc}
-              alt={companion.name}
-              fill
-              priority={priority}
-              className="object-cover blur-md scale-110 transition-transform duration-300 group-hover:scale-115"
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-              onError={() => {
-                if (imgSrc !== defaultFallback) {
-                  setImgSrc(defaultFallback);
-                }
-              }}
-            />
+          <div className={`relative aspect-[3.2/4] w-full overflow-hidden rounded-xl border-2 border-ink bg-gradient-to-br ${palette.bg} select-none`}>
+            {/* Colorful Layered Blurred Orbs */}
+            <div className={`absolute -top-12 -left-12 w-44 h-44 rounded-full ${palette.orb1} blur-2xl transition-transform duration-500 group-hover:scale-125`} />
+            <div className={`absolute -bottom-10 -right-10 w-44 h-44 rounded-full ${palette.orb2} blur-2xl transition-transform duration-500 group-hover:scale-125`} />
+            <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 rounded-full ${palette.orb3} blur-xl`} />
+
+            {/* Centered Frosted Silhouette Badge */}
+            <div className="absolute inset-0 flex items-center justify-center -translate-y-3 z-10">
+              <div className="w-16 h-16 rounded-2xl border-2 border-ink/20 bg-white/40 backdrop-blur-md shadow-brutal-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                <User className="w-8 h-8 text-ink/70" />
+              </div>
+            </div>
 
             {/* Top-Left Status Tag */}
             <div className="absolute top-2.5 left-2.5 z-20">
@@ -200,7 +203,7 @@ export function CompanionCard({
             </div>
 
             {/* Bottom Photo Gradient & Clean Identity */}
-            <div className="absolute inset-x-0 bottom-0 z-15 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 pt-10 text-white">
+            <div className="absolute inset-x-0 bottom-0 z-15 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-3 pt-12 text-white">
               <h3 className="font-display text-lg sm:text-xl font-black text-white leading-tight truncate">
                 {companion.name}
               </h3>
