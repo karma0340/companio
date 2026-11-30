@@ -1,13 +1,47 @@
-import {
-  CompanionSummary,
-  CitySummary,
-  ActivitySummary,
-  PassTierOption,
-  HostPackOption,
-  HostPackTier,
-} from "@/types";
+import { CompanionSummary, CitySummary, ActivitySummary, PassTierOption, HostPackOption, HostPackTier } from "@/types";
 import { ActivityCategory } from "./types";
 import { prisma } from "./prisma";
+import { scoreFuzzyMatch } from "./fuzzy";
+import { mapToActivityCategories, normalizeCompanionGender } from "./companion-mapper";
+
+const CITY_SEARCH_ALIASES: Record<string, string[]> = {
+  chandigarh: ["chd", "tricity", "sector 17", "sector 35", "sukhna lake"],
+  mohali: ["tricity", "sahibzada ajit singh nagar", "phase 3b2"],
+  panchkula: ["tricity", "pkl"],
+  delhi: ["new delhi", "delhi ncr", "ncr", "gurgaon", "gurugram", "noida", "south delhi", "hkv", "connaught place"],
+  mumbai: ["bombay", "bom", "bandra", "colaba", "juhu", "powai", "andheri"],
+  bengaluru: ["bangalore", "blr", "indiranagar", "koramangala", "hsr layout", "whitefield"],
+  pune: ["poona", "pnq", "koregaon park", "kalyani nagar", "baner"],
+  hyderabad: ["hyd", "cyberabad", "jubilee hills", "banjara hills", "gachibowli"],
+  jaipur: ["pink city", "jai", "c-scheme", "malviya nagar"],
+  kolkata: ["calcutta", "ccu", "park street", "salt lake"],
+  ahmedabad: ["amdavad", "amd", "sg highway", "bodakdev"],
+  lucknow: ["lko", "gomti nagar", "hazratganj"],
+  chennai: ["madras", "maa", "adyar", "besant nagar"],
+  indore: ["idr", "vijay nagar"],
+  ludhiana: ["ludh", "sarabha nagar", "model town"],
+  amritsar: ["asr", "ranjit avenue"],
+  dehradun: ["ddn", "rajpur road"],
+  kochi: ["cochin", "ernakulam", "fort kochi"],
+  goa: ["panaji", "anjuna", "baga", "candolim"],
+  surat: ["vesu", "piplod"],
+  bhopal: ["arera colony", "mp nagar"],
+  vadodara: ["baroda", "alkapuri"],
+};
+
+function resolveCityTargetSlugs(input: string): string[] {
+  const clean = input.trim().toLowerCase();
+  if (!clean || clean === "all") return [];
+  if (clean === "tricity") return ["chandigarh", "mohali", "panchkula"];
+
+  const matched = new Set<string>([clean]);
+  for (const [slug, aliases] of Object.entries(CITY_SEARCH_ALIASES)) {
+    if (slug === clean || aliases.some((a) => a === clean || clean.includes(a) || a.includes(clean))) {
+      matched.add(slug);
+    }
+  }
+  return Array.from(matched);
+}
 
 export const HOST_REGISTRATION_FEE = {
   tier: "STARTER" as HostPackTier,
@@ -99,377 +133,182 @@ export const PASS_TIER_OPTIONS: PassTierOption[] = [
   },
 ];
 
-export const MOCK_CITIES: CitySummary[] = [
-  { id: "city_01", name: "Delhi", slug: "delhi", state: "Delhi NCR", isActive: true, companionCount: 42 },
-  { id: "city_02", name: "Bengaluru", slug: "bengaluru", state: "Karnataka", isActive: true, companionCount: 68 },
-  { id: "city_03", name: "Mumbai", slug: "mumbai", state: "Maharashtra", isActive: true, companionCount: 54 },
-  { id: "city_04", name: "Pune", slug: "pune", state: "Maharashtra", isActive: true, companionCount: 29 },
-  { id: "city_05", name: "Hyderabad", slug: "hyderabad", state: "Telangana", isActive: true, companionCount: 33 },
-];
+export interface PaginatedCompanionsQuery {
+  city?: string;
+  activity?: string;
+  freeToday?: boolean;
+  weekendOnly?: boolean;
+  womenOnly?: boolean;
+  gender?: 'all' | 'female' | 'male';
+  q?: string;
+  page?: number;
+  limit?: number;
+}
 
-export const MOCK_ACTIVITIES: ActivitySummary[] = [
-  { id: "act_01", title: "Café & Conversation", slug: "coffee", description: "Grab artisan coffee, unwind, and enjoy good conversation in a cozy cafe.", suggestedDuration: 1, icon: "coffee" },
-  { id: "act_02", title: "City Walk & Exploration", slug: "city-walk", description: "Stroll through scenic streets, parks, historical markets, and hidden alleys.", suggestedDuration: 2, icon: "map-pin" },
-  { id: "act_03", title: "Gym & Fitness Spotting", slug: "gym", description: "Get a workout partner, spotter, or running companion to keep you motivated.", suggestedDuration: 1, icon: "dumbbell" },
-  { id: "act_04", title: "Gigs, Standup & Events", slug: "events", description: "Never go to comedy shows, live concerts, or food festivals alone.", suggestedDuration: 3, icon: "ticket" },
-  { id: "act_05", title: "Museum & Art Galleries", slug: "museum", description: "Explore contemporary art, heritage exhibits, and cultural spaces together.", suggestedDuration: 2, icon: "palette" },
-];
+export interface PaginatedCompanionsResult {
+  companions: CompanionSummary[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+  cityCounts: Record<string, number>;
+}
 
-export const MOCK_COMPANIONS: CompanionSummary[] = [
-  {
-    id: "c-qkk6qfv6",
-    name: "Kinjal Patel",
-    displayName: "Kinjal",
-    maskedName: "Kinjal P***",
-    city: "Mumbai",
-    citySlug: "mumbai",
-    hourlyRate: 499,
-    ratingAverage: 4.9,
-    totalReviews: 24,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Café Chat", "City Walk", "Live Events"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/dia-mum.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/dia-mum.jpg",
-    bio: "Lover of quiet coastal coffee corners, live music gigs, and deep conversations over evening walks.",
-    shortBio: "Bandra West coastal coffee & evening walks.",
-    isAvailable: true,
-    isPreview: true,
-  },
-  {
-    id: "comp_01",
-    name: "Vanshika Sharma",
-    displayName: "Vanshika",
-    maskedName: "Vanshika S***",
-    city: "Delhi NCR",
-    citySlug: "delhi",
-    hourlyRate: 499,
-    ratingAverage: 4.9,
-    totalReviews: 28,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Café & Conversation", "Museum & Art Galleries", "City Walk & Exploration"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/ananya-del.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/ananya-del.jpg",
-    bio: "Masters in Psychology student at DU. Passionate about indie music, specialty roasteries in Hauz Khas, and thoughtful conversations about books and urban life.",
-    shortBio: "DU Psychology student. Love coffee & indie books.",
-    isAvailable: true,
-  },
-  {
-    id: "comp_02",
-    name: "Kritika Sen",
-    displayName: "Kritika",
-    maskedName: "Kritika S***",
-    city: "Bengaluru",
-    citySlug: "bengaluru",
-    hourlyRate: 549,
-    ratingAverage: 5.0,
-    totalReviews: 42,
-    spokenLanguages: ["English", "Hindi", "Bengali"],
-    acceptedActivities: ["Café & Conversation", "City Walk & Exploration", "Gym & Fitness Spotting"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/kritika-blr.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/kritika-blr.jpg",
-    bio: "UI/UX Designer working in Indiranagar. Big foodie, sourdough enthusiast, and weekend runner around Cubbon Park. Fluent in tech and design banter.",
-    shortBio: "Designer in Indiranagar. Foodie & Cubbon runner.",
-    isAvailable: true,
-  },
-  {
-    id: "comp_03",
-    name: "Rohan Malhotra",
-    displayName: "Rohan",
-    maskedName: "Rohan M***",
-    city: "Mumbai",
-    citySlug: "mumbai",
-    hourlyRate: 499,
-    ratingAverage: 4.8,
-    totalReviews: 19,
-    spokenLanguages: ["English", "Hindi", "Marathi"],
-    acceptedActivities: ["Café & Conversation", "Gigs, Standup & Events", "City Walk & Exploration"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/rohan-pune.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/rohan-pune.jpg",
-    bio: "Screenwriter and podcast host based in Bandra. Great listener with endless stories about Mumbai film culture and retro architecture.",
-    shortBio: "Bandra writer. Film culture & retro architecture.",
-    isAvailable: true,
-  },
-  {
-    id: "comp_04",
-    name: "Ananya Roy",
-    displayName: "Ananya",
-    maskedName: "Ananya R***",
-    city: "Bengaluru",
-    citySlug: "bengaluru",
-    hourlyRate: 599,
-    ratingAverage: 5.0,
-    totalReviews: 31,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Museum & Art Galleries", "Café & Conversation"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/priya-blr.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/priya-blr.jpg",
-    bio: "Fintech analyst by day, contemporary art enthusiast on weekends. Love exploring quiet corners of Bengaluru, artisan matcha, and gallery exhibitions.",
-    shortBio: "Fintech analyst. Love art galleries & quiet cafes.",
-    isAvailable: true,
-  },
-  {
-    id: "comp_05",
-    name: "Kashish Agarwal",
-    displayName: "Kashish",
-    maskedName: "Kashish A***",
-    city: "Bengaluru",
-    citySlug: "bengaluru",
-    hourlyRate: 499,
-    ratingAverage: 4.9,
-    totalReviews: 28,
-    spokenLanguages: ["English", "Hindi", "Kannada"],
-    acceptedActivities: ["Shopping Buddy", "Café & Conversation", "City Walk & Exploration"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/tanvi-chd.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/tanvi-chd.jpg",
-    bio: "Show me around? No — let me show you around Bengaluru. Best cafes, hidden rooftop spots, and honest shopping advice.",
-    shortBio: "Bengaluru local guide. Shopping & hidden cafes.",
-    isAvailable: true,
-  },
-  {
-    id: "comp_06",
-    name: "Shameera Khan",
-    displayName: "Shameera",
-    maskedName: "Shameera K***",
-    city: "Mumbai",
-    citySlug: "mumbai",
-    hourlyRate: 599,
-    ratingAverage: 5.0,
-    totalReviews: 42,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["City Walk & Exploration", "Gigs, Standup & Events", "Café & Conversation"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/sneha-mum.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/sneha-mum.jpg",
-    bio: "Your friendly companion for coffee, Marine Drive strolls, and live indie concerts. Great energy and zero awkward pauses.",
-    shortBio: "Marine Drive walks & live gigs enthusiast.",
-    isAvailable: true,
-  },
-  {
-    id: "comp_07",
-    name: "Akash Verma",
-    displayName: "Akash",
-    maskedName: "Akash V***",
-    city: "Bengaluru",
-    citySlug: "bengaluru",
-    hourlyRate: 499,
-    ratingAverage: 4.8,
-    totalReviews: 19,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Gym & Fitness Spotting", "Café & Conversation"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/aarav-mum.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/aarav-mum.jpg",
-    bio: "Tech professional and fitness spotter in Indiranagar. Reliable workout partner, form check buddy, and tech banter over coffee.",
-    shortBio: "Indiranagar fitness spotter & tech buddy.",
-    isAvailable: true,
-  },
-  {
-    id: "comp_08",
-    name: "Samridhi Sharma",
-    displayName: "Samridhi",
-    maskedName: "Samridhi S***",
-    city: "Delhi NCR",
-    citySlug: "delhi",
-    hourlyRate: 499,
-    ratingAverage: 4.9,
-    totalReviews: 34,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Café & Conversation", "Museum & Art Galleries"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/meera-del.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/meera-del.jpg",
-    bio: "Cafeholic who loves visiting contemporary art exhibitions, vintage bookshops, and quiet coffee roasters in Khan Market.",
-    shortBio: "Khan Market coffee roasteries & art lover.",
-    isAvailable: true,
-  },
-  {
-    id: "tara-del",
-    name: "Tara Sengupta",
-    displayName: "Tara",
-    maskedName: "Tara S***",
-    city: "Delhi NCR",
-    citySlug: "delhi",
-    locality: "Hauz Khas Village",
-    hourlyRate: 599,
-    ratingAverage: 4.93,
-    totalReviews: 31,
-    spokenLanguages: ["English", "Hindi", "Bengali"],
-    acceptedActivities: ["Coffee & Conversations", "Book Cafes & Reading", "Museums & Art Galleries", "Sunset & Park Strolls"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/tara-del.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/tara-del.jpg",
-    bio: "Architecture graduate and avid sketcher based around Hauz Khas. I love finding quiet reading nooks in South Delhi, discovering single-origin espresso roasteries, and exploring historical stepwells and art pop-ups.",
-    shortBio: "Architecture grad in Hauz Khas. Specialty brews & indie books.",
-    isAvailable: true,
-  },
-  {
-    id: "ishita-del",
-    name: "Ishita Malhotra",
-    displayName: "Ishita",
-    maskedName: "Ishita M***",
-    city: "Delhi NCR",
-    citySlug: "delhi",
-    locality: "Connaught Place",
-    hourlyRate: 649,
-    ratingAverage: 4.97,
-    totalReviews: 44,
-    spokenLanguages: ["English", "Hindi", "Punjabi"],
-    acceptedActivities: ["Coffee & Conversations", "Food Crawl & Street Eats", "Photo Walk & Candid Shots", "Comedy & Live Shows"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/ishita-del.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/ishita-del.jpg",
-    bio: "Digital media strategist living in Central Delhi. High-energy, easygoing plus-one for weekend brunch crawls in CP, vintage vinyl shopping, aesthetic photo walks, and spontaneous indie standup comedy shows.",
-    shortBio: "Content strategist in CP. Brunch connoisseur & photo walks.",
-    isAvailable: true,
-  },
-  {
-    id: "zoya-del",
-    name: "Zoya Qureshi",
-    displayName: "Zoya",
-    maskedName: "Zoya Q***",
-    city: "Delhi NCR",
-    citySlug: "delhi",
-    locality: "Greater Kailash 1",
-    hourlyRate: 699,
-    ratingAverage: 4.91,
-    totalReviews: 28,
-    spokenLanguages: ["English", "Hindi", "Urdu"],
-    acceptedActivities: ["Shopping & Styling Buddy", "Comedy & Live Shows", "Flea Markets & Thrifting", "Coffee & Conversations"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/zoya-del.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/zoya-del.jpg",
-    bio: "Fashion merchandising consultant in GK-1. Great eye for aesthetics, honest shopping advice, and wardrobe styling. Enjoy rooftop music sessions, live jazz gigs, and relaxed conversations over artisanal tea.",
-    shortBio: "Fashion stylist in GK-1. Shopping runs & gig nights.",
-    isAvailable: true,
-  },
-  {
-    id: "avani-del",
-    name: "Avani Sharma",
-    displayName: "Avani",
-    maskedName: "Avani S***",
-    city: "Delhi NCR",
-    citySlug: "delhi",
-    locality: "Mandi House",
-    hourlyRate: 549,
-    ratingAverage: 4.88,
-    totalReviews: 19,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Museums & Art Galleries", "Indie Cinema & Film Clubs", "City Walk & Exploration", "Coffee & Conversations"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/avani-del.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/avani-del.jpg",
-    bio: "Performing arts student and gallery volunteer. Passionate about Hindi theater at Kamani & Shri Ram Centre, mural photography across Lodhi Art District, and candid conversations over roadside kulhad chai.",
-    shortBio: "Theater & arts curator at Mandi House. Lodhi murals & plays.",
-    isAvailable: true,
-  },
-  {
-    id: "riddhi-del",
-    name: "Riddhi Kapoor",
-    displayName: "Riddhi",
-    maskedName: "Riddhi K***",
-    city: "Delhi NCR",
-    citySlug: "delhi",
-    locality: "Aerocity",
-    hourlyRate: 749,
-    ratingAverage: 4.95,
-    totalReviews: 36,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Coffee & Conversations", "Co-Working Focus Partner", "Food Crawl & Street Eats", "City Walk & Exploration"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/riddhi-del.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/riddhi-del.jpg",
-    bio: "Corporate brand strategist based in Aerocity. Professional, articulate, and well-traveled. Perfect companion for business lounge chats, design summits, luxury retail window shopping, and fine cafe dining.",
-    shortBio: "Brand consultant in Aerocity. Chic lounge cafes & design chats.",
-    isAvailable: true,
-  },
-  {
-    id: "anvi-mum",
-    name: "Anvi Deshmukh",
-    displayName: "Anvi",
-    maskedName: "Anvi D***",
-    city: "Mumbai",
-    citySlug: "mumbai",
-    locality: "Bandra West (Pali Hill & Ranwar)",
-    hourlyRate: 649,
-    ratingAverage: 4.96,
-    totalReviews: 34,
-    spokenLanguages: ["English", "Hindi", "Marathi"],
-    acceptedActivities: ["Coffee & Conversations", "Photo Walk & Candid Shots", "Sunset & Park Strolls", "Flea Markets & Thrifting"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/anvi-mum.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/anvi-mum.jpg",
-    bio: "Visual stylist and ceramic arts enthusiast based in Pali Hill. I love exploring the quiet Portuguese lanes of Ranwar Village, iced pour-overs at Subko, visiting weekend flea pop-ups, and peaceful sunset strolls along Carter Road.",
-    shortBio: "Visual stylist in Pali Hill. Ranwar village walks & Carter Road sunsets.",
-    isAvailable: true,
-  },
-  {
-    id: "kiara-mum",
-    name: "Kiara Mehta",
-    displayName: "Kiara",
-    maskedName: "Kiara M***",
-    city: "Mumbai",
-    citySlug: "mumbai",
-    locality: "Juhu & Versova",
-    hourlyRate: 599,
-    ratingAverage: 4.94,
-    totalReviews: 41,
-    spokenLanguages: ["English", "Hindi", "Gujarati"],
-    acceptedActivities: ["Coffee & Conversations", "Food Crawl & Street Eats", "Sunset & Park Strolls", "Co-Working Focus Partner"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/kiara-mum.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/kiara-mum.jpg",
-    bio: "Digital branding consultant living near Juhu beach. High-energy, warm, and approachable. Always up for sea-facing brunch dates, fresh sourdough pastries, beach sunset walks, and collaborative creative brainstorming.",
-    shortBio: "Branding consultant in Juhu. Sea-facing brunch cafes & beach walks.",
-    isAvailable: true,
-  },
-  {
-    id: "sanya-mum",
-    name: "Sanya Kapoor",
-    displayName: "Sanya",
-    maskedName: "Sanya K***",
-    city: "Mumbai",
-    citySlug: "mumbai",
-    locality: "Colaba & Marine Drive",
-    hourlyRate: 799,
-    ratingAverage: 4.97,
-    totalReviews: 48,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Museums & Art Galleries", "Indie Cinema & Film Clubs", "Coffee & Conversations", "City Walk & Exploration"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/sanya-mum.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/sanya-mum.jpg",
-    bio: "Art gallery coordinator and classical music enthusiast living in South Mumbai. Sophisticated, well-read, and great listener. Ideal companion for evening theater at NCPA, Jehangir Art Gallery exhibitions, and peaceful midnight drives along Marine Drive.",
-    shortBio: "Gallery coordinator in Colaba. NCPA theater evenings & Marine Drive.",
-    isAvailable: true,
-  },
-  {
-    id: "navya-mum",
-    name: "Navya Joshi",
-    displayName: "Navya",
-    maskedName: "Navya J***",
-    city: "Mumbai",
-    citySlug: "mumbai",
-    locality: "Lower Parel (Palladium) & Worli",
-    hourlyRate: 549,
-    ratingAverage: 4.89,
-    totalReviews: 22,
-    spokenLanguages: ["English", "Hindi", "Marathi"],
-    acceptedActivities: ["Shopping & Styling Buddy", "Board Games & Arcades", "Coffee & Conversations", "Comedy & Live Shows"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/navya-mum.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/navya-mum.jpg",
-    bio: "Media science student and sneaker culture enthusiast based near Lower Parel. Fun, easygoing plus-one for shopping runs at Phoenix Palladium, trying out classic arcade games, and late-night artisan ice-cream walks at Worli Seaface.",
-    shortBio: "Media student in Lower Parel. Palladium sneaker shopping & arcades.",
-    isAvailable: true,
-  },
-  {
-    id: "myra-mum",
-    name: "Myra Singhania",
-    displayName: "Myra",
-    maskedName: "Myra S***",
-    city: "Mumbai",
-    citySlug: "mumbai",
-    locality: "Khar West & BKC",
-    hourlyRate: 699,
-    ratingAverage: 4.92,
-    totalReviews: 29,
-    spokenLanguages: ["English", "Hindi"],
-    acceptedActivities: ["Coffee & Conversations", "Comedy & Live Shows", "Food Crawl & Street Eats", "Flea Markets & Thrifting"],
-    avatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/myra-mum.jpg",
-    blurredAvatarUrl: "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/myra-mum.jpg",
-    bio: "PR & talent strategist working in BKC. Dynamic, witty, and well-traveled. Perfect companion for gourmet dining pop-ups, mocktail tastings, live stand-up comedy shows in Bandra, and stimulating discussions on culture and media.",
-    shortBio: "PR strategist in BKC. Gourmet pop-ups & comedy nights.",
-    isAvailable: true,
-  },
-];
+export async function getCompanionsPaginated(
+  query: PaginatedCompanionsQuery = {}
+): Promise<PaginatedCompanionsResult> {
+  const safePage = Math.max(1, Number(query.page) || 1);
+  const safeLimit = Math.min(48, Math.max(1, Number(query.limit) || 12));
+
+  try {
+    const dbCompanions = await prisma.companion.findMany({
+      include: {
+        city: true,
+        user: { select: { gender: true } },
+      },
+      orderBy: [{ ratingAverage: 'desc' }, { completedMeetups: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    const cityCounts: Record<string, number> = {};
+    for (const c of dbCompanions) {
+      const slug = c.city?.slug?.toLowerCase();
+      if (slug) cityCounts[slug] = (cityCounts[slug] || 0) + 1;
+    }
+
+    let mapped: Array<CompanionSummary & { _score?: number }> = dbCompanions.map((c) => ({
+      id: c.id,
+      name: c.displayName,
+      displayName: c.displayName,
+      maskedName: c.maskedName,
+      age: c.age || 24,
+      gender: normalizeCompanionGender(c.gender || c.user?.gender),
+      city: c.city.name,
+      citySlug: c.city.slug,
+      locality: c.locality || c.city.name,
+      hourlyRate: Number(c.hourlyRate),
+      ratingAverage: c.ratingAverage,
+      totalReviews: c.totalReviews,
+      completedMeetups: c.completedMeetups || 0,
+      spokenLanguages: c.spokenLanguages,
+      acceptedActivities: c.acceptedActivities,
+      availabilitySlots: c.availabilitySlots || [],
+      preferredVenues: c.preferredVenues || [],
+      avatarUrl: c.avatarUrl,
+      blurredAvatarUrl: c.blurredAvatarUrl,
+      bio: c.bio,
+      shortBio: c.shortBio,
+      isAvailable: c.isAvailable,
+    }));
+
+    if (query.city && query.city !== 'all') {
+      const targetSlugs = resolveCityTargetSlugs(query.city);
+      const targetCityLower = query.city.trim().toLowerCase();
+      mapped = mapped.filter(
+        (c) =>
+          targetSlugs.includes(c.citySlug.toLowerCase()) ||
+          c.city.toLowerCase() === targetCityLower ||
+          c.city.toLowerCase().includes(targetCityLower)
+      );
+    }
+
+    if (query.activity && query.activity !== 'all') {
+      const targetAct = query.activity.toLowerCase();
+      const actWords = targetAct.replace(/-/g, ' ');
+      mapped = mapped.filter((c) => {
+        const categories = mapToActivityCategories(c.acceptedActivities || []);
+        const rawMatch = (c.acceptedActivities || []).some((a) =>
+          a.toLowerCase().includes(actWords)
+        );
+        return categories.includes(targetAct as ActivityCategory) || rawMatch;
+      });
+    }
+
+    if (query.freeToday) {
+      mapped = mapped.filter((c) => c.isAvailable);
+    }
+
+    if (query.weekendOnly) {
+      mapped = mapped.filter((c) =>
+        (c.availabilitySlots || []).some((slot) =>
+          slot.toLowerCase().includes('weekend')
+        )
+      );
+    }
+
+    const requestedGender =
+      query.gender && query.gender !== 'all'
+        ? query.gender.toLowerCase()
+        : query.womenOnly
+        ? 'female'
+        : null;
+
+    if (requestedGender === 'female' || requestedGender === 'male') {
+      mapped = mapped.filter((c) => (c.gender || '').toLowerCase() === requestedGender);
+    }
+
+    if (query.q && query.q.trim().length > 0) {
+      const searchStr = query.q.trim();
+      mapped = mapped
+        .map((c) => {
+          const cityAliases = CITY_SEARCH_ALIASES[c.citySlug.toLowerCase()] || [];
+          const genderTags =
+            c.gender === 'female'
+              ? ['woman', 'women', 'female', 'women host', 'female host']
+              : c.gender === 'male'
+              ? ['man', 'men', 'male', 'men host', 'male host']
+              : [];
+          return {
+            ...c,
+            _score: scoreFuzzyMatch(searchStr, [
+              c.displayName,
+              c.name,
+              c.city,
+              c.citySlug,
+              ...cityAliases,
+              c.locality,
+              ...genderTags,
+              ...(c.acceptedActivities || []),
+              ...(c.spokenLanguages || []),
+              ...(c.availabilitySlots || []),
+              c.shortBio,
+              c.bio,
+            ]),
+          };
+        })
+        .filter((c) => (c._score || 0) > 0)
+        .sort((a, b) => (b._score || 0) - (a._score || 0));
+    } else {
+      mapped = interleaveCompanions(mapped, Boolean(query.city && query.city !== 'all'));
+    }
+
+    const total = mapped.length;
+    const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+    const offset = (safePage - 1) * safeLimit;
+    const paged = mapped.slice(offset, offset + safeLimit).map(({ _score, ...rest }) => rest);
+
+    return {
+      companions: paged,
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages,
+      hasMore: offset + paged.length < total,
+      cityCounts,
+    };
+  } catch (err) {
+    console.error('[GET COMPANIONS PAGINATED ERROR]:', err);
+    return {
+      companions: [],
+      total: 0,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: 1,
+      hasMore: false,
+      cityCounts: {},
+    };
+  }
+}
 
 /**
  * Organically interleaves companions across cities/localities to prevent unnatural sequential clumping
@@ -528,6 +367,7 @@ export async function getCompanions(citySlug?: string, activitySlug?: string): P
       where,
       include: {
         city: true,
+        user: { select: { gender: true } },
         reviewsReceived: {
           include: { member: true },
           take: 5,
@@ -544,7 +384,7 @@ export async function getCompanions(citySlug?: string, activitySlug?: string): P
         displayName: c.displayName,
         maskedName: c.maskedName,
         age: c.age || 24,
-        gender: (c.gender || 'female') as 'female' | 'male' | 'non-binary',
+        gender: normalizeCompanionGender(c.gender || c.user?.gender),
         city: c.city.name,
         citySlug: c.city.slug,
         locality: c.locality || c.city.name,
@@ -564,10 +404,15 @@ export async function getCompanions(citySlug?: string, activitySlug?: string): P
       }));
 
       if (activitySlug && activitySlug !== 'all') {
-        const cleanAct = activitySlug.toLowerCase().replace(/-/g, ' ');
-        mapped = mapped.filter((c) =>
-          c.acceptedActivities.some((act) => act.toLowerCase().includes(cleanAct))
-        );
+        const targetAct = activitySlug.toLowerCase();
+        const cleanAct = targetAct.replace(/-/g, ' ');
+        mapped = mapped.filter((c) => {
+          const categories = mapToActivityCategories(c.acceptedActivities || []);
+          const rawMatch = c.acceptedActivities.some((act) =>
+            act.toLowerCase().includes(cleanAct)
+          );
+          return categories.includes(targetAct as ActivityCategory) || rawMatch;
+        });
       }
 
       const isCityFiltered = Boolean(citySlug && citySlug !== 'all');
@@ -578,66 +423,6 @@ export async function getCompanions(citySlug?: string, activitySlug?: string): P
   }
 
   return [];
-}
-
-function mapToActivityCategories(activities: string[] = []): ActivityCategory[] {
-  const mapping: Record<string, ActivityCategory> = {
-    'coffee': 'coffee-chat',
-    'cafe': 'coffee-chat',
-    'shopping': 'shopping-buddy',
-    'styling': 'shopping-buddy',
-    'photo': 'photo-walk',
-    'candid': 'photo-walk',
-    'comedy': 'comedy-and-shows',
-    'shows': 'comedy-and-shows',
-    'city': 'city-guide',
-    'walk': 'walk-and-talk',
-    'gym': 'gym-partner',
-    'fitness': 'gym-partner',
-    'museum': 'city-guide',
-    'art': 'city-guide',
-    'book': 'study-buddy',
-    'reading': 'study-buddy',
-    'food': 'food-walk',
-    'crawl': 'food-walk',
-    'eats': 'food-walk',
-    'co-working': 'career-chat',
-    'career': 'career-chat',
-    'badminton': 'sports-partner',
-    'tennis': 'sports-partner',
-    'cycling': 'sports-partner',
-    'sports': 'sports-partner',
-    'sunset': 'walk-and-talk',
-    'board': 'gaming-partner',
-    'arcade': 'gaming-partner',
-    'games': 'gaming-partner',
-    'flea': 'shopping-buddy',
-    'thrifting': 'shopping-buddy',
-    'movie': 'movie-buddy',
-    'event': 'event-plus-one',
-  };
-
-  const categories = new Set<ActivityCategory>();
-
-  for (const act of activities) {
-    const lower = act.toLowerCase();
-    let matched = false;
-    for (const [key, cat] of Object.entries(mapping)) {
-      if (lower.includes(key)) {
-        categories.add(cat);
-        matched = true;
-      }
-    }
-    if (!matched) {
-      categories.add('coffee-chat');
-    }
-  }
-
-  if (categories.size === 0) {
-    categories.add('coffee-chat');
-  }
-
-  return Array.from(categories);
 }
 
 export async function getCompanionById(id: string) {
@@ -653,6 +438,7 @@ export async function getCompanionById(id: string) {
       },
       include: {
         city: true,
+        user: { select: { gender: true } },
         reviewsReceived: {
           include: { member: true },
           orderBy: { createdAt: 'desc' },
@@ -668,7 +454,7 @@ export async function getCompanionById(id: string) {
         displayName: c.displayName,
         maskedName: c.maskedName,
         age: c.age || 24,
-        gender: (c.gender || 'female') as 'female' | 'male' | 'non-binary',
+        gender: normalizeCompanionGender(c.gender || c.user?.gender),
         city: c.city.slug,
         area: c.locality || `${c.city.name} Central`,
         tagline: c.shortBio,
@@ -686,6 +472,7 @@ export async function getCompanionById(id: string) {
         totalReviews: c.totalReviews,
         meetupsCount: c.completedMeetups || c.totalReviews,
         activities: mapToActivityCategories(c.acceptedActivities),
+        rawActivities: c.acceptedActivities,
         acceptedActivities: c.acceptedActivities,
         preferredVenues: c.preferredVenues || [],
         isFreeToday: c.isAvailable,
@@ -729,10 +516,11 @@ export async function getCities(): Promise<CitySummary[]> {
         isActive: c.isActive,
       }));
     }
+    return [];
   } catch (err) {
-    // Fallback
+    console.error('[GET CITIES ERROR]:', err);
+    return [];
   }
-  return MOCK_CITIES;
 }
 
 export async function getActivities(): Promise<ActivitySummary[]> {
@@ -748,8 +536,9 @@ export async function getActivities(): Promise<ActivitySummary[]> {
         icon: a.icon,
       }));
     }
+    return [];
   } catch (err) {
-    // Fallback
+    console.error('[GET ACTIVITIES ERROR]:', err);
+    return [];
   }
-  return MOCK_ACTIVITIES;
 }

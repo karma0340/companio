@@ -64,9 +64,12 @@ function LoginContent() {
 
   // 1. Reactive synchronization with URL intent parameter and referral capture
   useEffect(() => {
-    const errorParam = searchParams.get('error');
+    const oauthError = searchParams.get('oauth_error');
+    const errorParam = oauthError || searchParams.get('error');
     if (errorParam) {
-      if (errorParam === 'access_denied' || errorParam === 'google_cancelled') {
+      if (oauthError) {
+        setError(oauthError);
+      } else if (errorParam === 'access_denied' || errorParam === 'google_cancelled') {
         setError('Google sign-in was cancelled. Please try again.');
       } else if (errorParam === 'state_expired' || errorParam === 'csrf_state_mismatch') {
         setError('Google sign-in session expired. Please try again.');
@@ -386,7 +389,7 @@ function LoginContent() {
                       Signed in as {user.name || memberProfile?.fullName || 'Member'}
                     </span>
                     <span className="font-mono text-[11px] font-bold text-ink-muted block truncate">
-                      +91 {user.phone.replace('+91', '')} · {user.coinBalance ?? 100} Coins
+                      {user.phone ? `+91 ${user.phone.replace('+91', '')}` : user.email || 'Account'} · {user.coinBalance ?? 100} Coins
                     </span>
                   </div>
                 </div>

@@ -55,14 +55,7 @@ export async function POST(req: NextRequest) {
     }
 
     const code = generateAndStoreOtp(identifier);
-    const isDemoCompanion = identifier.startsWith("+9198112233");
-    let result;
-    if (isDemoCompanion) {
-      console.log(`[DEMO COMPANION OTP] ${identifier} => Generated Code: ${code} (Master Code: 123456)`);
-      result = { success: true, provider: "DEMO_COMPANION", isMock: true };
-    } else {
-      result = isEmail ? await sendEmailOtp(identifier, code) : await sendSmsOtp(identifier, code);
-    }
+    const result = isEmail ? await sendEmailOtp(identifier, code) : await sendSmsOtp(identifier, code);
 
     if (!result || !result.success) {
       clearOtp(identifier);
@@ -72,7 +65,7 @@ export async function POST(req: NextRequest) {
           error:
             result?.error ||
             "Unable to deliver SMS verification code right now. Please try again in a moment.",
-          provider: result?.provider || "FAST2SMS",
+          provider: isEmail ? "EMAIL" : "SMS",
         },
         { status: 502 }
       );
@@ -87,7 +80,7 @@ export async function POST(req: NextRequest) {
         : `6-digit verification code sent via SMS to ${identifier}.`,
       identifier,
       isEmail,
-      provider: result.provider,
+      provider: isEmail ? "EMAIL" : "SMS",
     });
   } catch (error) {
     console.error("[AUTH OTP SEND ERROR]:", error);

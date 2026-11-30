@@ -60,7 +60,7 @@ export default function FAQPage() {
       category: 'payments',
       question: 'How does the Escrow Payment Vault work?',
       answer:
-        'When you request a meetup, your payment is placed safely into an escrow vault. The companion does not receive the funds until the meetup is mutually completed via the 4-digit code. If the companion declines, cancels, or fails to attend, 100% of your funds are returned immediately.',
+        'When you request a meetup, your payment is held safely in escrow. The host does not receive their 70% share until you meet in person and verify the 4-digit start code. If the meetup is cancelled, declined, or expires before start verification, 75% is refunded back after a 25% cancellation and gateway processing fee.',
     },
     {
       id: 'p-2',
@@ -86,9 +86,9 @@ export default function FAQPage() {
     {
       id: 'h-2',
       category: 'hosts',
-      question: 'Can I choose to accept meetups only from women?',
+      question: 'Do hosts have control over which meetup requests they accept?',
       answer:
-        'Yes! Female hosts can turn on the "Women-Only" filter in their profile settings. Once enabled, only verified female members are able to request meetups with you.',
+        'Yes. Every booking request must be manually reviewed and accepted by the host in their dashboard before it is confirmed. Members can also use the dedicated "Women Hosts" directory filter to browse verified female companions. Automated host-side member-gender restrictions are planned for a future update.',
     },
   ];
 
@@ -158,7 +158,7 @@ export default function FAQPage() {
               Our support and safety team is active 24/7 to assist with bookings, verification, or questions.
             </p>
             <div className="pt-2">
-              <a href="mailto:support@meetzy.club">
+              <a href="mailto:meetzyclub@gmail.com">
                 <Button variant="primary" size="md">
                   <span>Contact Meetzy Club Support →</span>
                 </Button>

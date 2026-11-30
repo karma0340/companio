@@ -20,7 +20,6 @@ import {
   Check,
   X,
   Loader2,
-  Coins,
   CreditCard,
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/navbar';
@@ -30,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/toast';
 import { ActivityIcon } from '@/components/ui/activity-icon';
 import { ACTIVITIES } from '@/lib/data/activities';
+import { getQuickVenuesForCityAndActivity, getCityDisplayLabel } from '@/lib/data/venues';
 import { calculatePrice, formatRupees } from '@/lib/utils';
 import { Companion, ActivityCategory } from '@/lib/types';
 import { createBookingAction } from '@/app/actions/booking';
@@ -41,44 +41,6 @@ interface BookPageProps {
   params: { companionId: string };
 }
 
-// Quick venue recommendations mapped by city slug
-const CITY_QUICK_VENUES: Record<string, string[]> = {
-  chandigarh: [
-    'Third Wave Coffee, Sector 35',
-    'Sector 17 Plaza Fountain',
-    'Blue Tokai Coffee, Sector 8',
-    'Elante Mall Central Courtyard',
-    'Sukhna Lake Waterfront Promenade',
-  ],
-  bengaluru: [
-    'Third Wave Coffee, 12th Main Indiranagar',
-    'Blue Tokai, 5th Block Koramangala',
-    'Starbucks, Church Street',
-    'UB City Piazza Promenade',
-    'Cubbon Park Metro Cafe Plaza',
-  ],
-  mumbai: [
-    'Third Wave Coffee, Khar West',
-    'Blue Tokai, Bandra Pali Hill',
-    'Subko Coffee, Bandra',
-    'Marine Drive Promenade, Churchgate',
-    'Phoenix Palladium Courtyard, Lower Parel',
-  ],
-  delhi: [
-    'Blue Tokai, Khan Market',
-    'Starbucks, Connaught Place Inner Circle',
-    'Third Wave Coffee, GK2 M-Block',
-    'Sunder Nursery Promenade',
-    'Cyber Hub Courtyard, Gurgaon',
-  ],
-  default: [
-    'Third Wave Coffee Roasters',
-    'Blue Tokai Coffee Roasters',
-    'City Centre Mall Open Promenade',
-    'Main Market Artisan Cafe',
-  ],
-};
-
 export default function BookPage({ params }: BookPageProps) {
   const companionId = params.companionId;
   const router = useRouter();
@@ -87,30 +49,8 @@ export default function BookPage({ params }: BookPageProps) {
   const { user, memberProfile, isAuthenticated, refreshSession } = useAuth();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [companion, setCompanion] = useState<Companion>({
-    id: companionId,
-    name: 'Verified Companion',
-    age: 24,
-    gender: 'female' as const,
-    city: 'delhi',
-    area: 'Central Plaza',
-    tagline: 'Verified Meetzy Club Host',
-    about: 'Warm, articulate, and engaging companion for pleasant public meetups.',
-    avatarUrl: '/companions/girl1.jpg',
-    languages: ['English', 'Hindi'],
-    hourlyRate: 499,
-    verifiedId: true,
-    verifiedPhoto: true,
-    rating: 5.0,
-    reviewCount: 15,
-    meetupsCount: 12,
-    activities: ['coffee-chat' as ActivityCategory, 'city-guide' as ActivityCategory, 'walk-and-talk' as ActivityCategory],
-    isFreeToday: true,
-    acceptsWomenOnly: false,
-    memberSince: '2026',
-    availability: [],
-    reviews: [],
-  });
+  const [companion, setCompanion] = useState<Companion | null>(null);
+  const [loadingCompanion, setLoadingCompanion] = useState<boolean>(true);
 
   // Step 1: Activity
   const [selectedActivity, setSelectedActivity] = useState<ActivityCategory>('coffee-chat');
@@ -147,7 +87,6 @@ export default function BookPage({ params }: BookPageProps) {
   const [memberName, setMemberName] = useState<string>('');
   const [memberPhone, setMemberPhone] = useState<string>('');
   const [agreedPlatonic, setAgreedPlatonic] = useState<boolean>(true);
-  const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'WALLET'>('RAZORPAY');
 
   // Booking states
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -156,18 +95,23 @@ export default function BookPage({ params }: BookPageProps) {
   const [startCode, setStartCode] = useState<string>('');
 
   useEffect(() => {
-    fetch(`/api/companions/${companionId}`)
+    setLoadingCompanion(true);
+    fetch(`/api/companions/${companionId}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.companion) {
           setCompanion(data.companion);
-          if (data.companion.activities && data.companion.activities.length > 0) {
+          const paramAct = searchParams.get('activity') as ActivityCategory | null;
+          if (paramAct && ACTIVITIES.some((a) => a.slug === paramAct)) {
+            setSelectedActivity(paramAct);
+          } else if (data.companion.activities && data.companion.activities.length > 0) {
             setSelectedActivity(data.companion.activities[0]);
           }
         }
       })
-      .catch((err) => console.error('Failed to load companion details:', err));
-  }, [companionId]);
+      .catch((err) => console.error('Failed to load companion details:', err))
+      .finally(() => setLoadingCompanion(false));
+  }, [companionId, searchParams]);
 
   useEffect(() => {
     if (user || memberProfile) {
@@ -176,14 +120,19 @@ export default function BookPage({ params }: BookPageProps) {
       } else if (user?.name && user.name !== 'Member') {
         setMemberName(user.name);
       }
-      if (user?.phone) {
-        setMemberPhone(user.phone.replace(/\D/g, '').slice(-10));
+      const knownPhone = user?.phone || memberProfile?.phone || '';
+      if (knownPhone) {
+        setMemberPhone(knownPhone.replace(/\D/g, '').slice(-10));
       }
     }
   }, [user, memberProfile]);
 
-  const activeCityKey = companion.city?.toLowerCase() || 'default';
-  const quickVenues = CITY_QUICK_VENUES[activeCityKey] || CITY_QUICK_VENUES.default;
+  const cityDisplayName = getCityDisplayLabel(companion?.city);
+  const selectedActivityMeta = ACTIVITIES.find((a) => a.slug === selectedActivity) || ACTIVITIES[3];
+  const quickVenues = useMemo(
+    () => getQuickVenuesForCityAndActivity(companion?.city, selectedActivity),
+    [companion?.city, selectedActivity]
+  );
 
   // Selected date object
   const activeDateObj = availableDates.find((d) => d.iso === selectedDateIso) || availableDates[0];
@@ -196,7 +145,7 @@ export default function BookPage({ params }: BookPageProps) {
   };
 
   const selectedTimeLabel = `${timeSlotMap[selectedTimeSlot].label} (${timeSlotMap[selectedTimeSlot].hours})`;
-  const price = calculatePrice(companion.hourlyRate, duration);
+  const price = calculatePrice(companion?.hourlyRate ?? 0, duration);
 
   const handleNextStep = () => {
     if (step === 1) {
@@ -212,15 +161,28 @@ export default function BookPage({ params }: BookPageProps) {
       }
       setStep(5);
     }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   };
 
   const handlePrevStep = () => {
     if (step > 1) {
       setStep((prev) => (prev - 1) as any);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
     }
   };
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !loadingCompanion) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [loadingCompanion, step, bookingSuccess]);
+
   const handleFinalBookingAndPayment = async () => {
+    if (!companion) return;
     if (!isAuthenticated) {
       toast.error('Please verify your mobile number via SMS OTP before booking.', 'Sign In Required');
       router.push(`/login?intent=member&next=${encodeURIComponent(`/book/${companionId}`)}`);
@@ -242,50 +204,7 @@ export default function BookPage({ params }: BookPageProps) {
 
     setIsSubmitting(true);
     try {
-      // 1. If paying with Wallet Coins
-      if (paymentMethod === 'WALLET') {
-        const userCoins = user?.coinBalance ?? 0;
-        if (userCoins < price.totalPayable) {
-          toast.error(
-            `Insufficient coins. You have ${userCoins} coins, but ₹${price.totalPayable} is required.`,
-            'Insufficient Coins'
-          );
-          setIsSubmitting(false);
-          return;
-        }
-
-        const res = await createBookingAction({
-          companionId: companion.id,
-          memberId: user?.id,
-          memberName: memberName.trim(),
-          memberPhone: `+91 ${cleanPhone}`,
-          activitySlug: selectedActivity,
-          date: selectedDateIso,
-          startTime: selectedTimeLabel,
-          durationHours: duration,
-          meetingPoint: meetingPlace.trim(),
-          hourlyRate: companion.hourlyRate,
-          paymentMethod: 'WALLET',
-        });
-
-        if (res.success && res.startCode) {
-          setStartCode(res.startCode);
-          setConfirmedBookingId(res.bookingId || '');
-          setBookingSuccess(true);
-          triggerCelebration('Meetup Requested! Escrow Protected');
-          toast.success(
-            `₹${price.totalPayable} coins deducted from wallet! Meetup reserved in Safe Escrow.`,
-            'Booking Confirmed'
-          );
-          if (refreshSession) await refreshSession();
-        } else {
-          toast.error(res.error || 'Failed to complete wallet booking.', 'Booking Error');
-        }
-        setIsSubmitting(false);
-        return;
-      }
-
-      // 2. Paying via Razorpay
+      // Meetup escrow requires real INR via Razorpay (never bonus/chat coins)
       const orderRes = await fetch('/api/payments/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -304,8 +223,13 @@ export default function BookPage({ params }: BookPageProps) {
       const orderAmountPaise = Number(orderData.amount || orderData.amountPaise) || Math.round(price.totalPayable * 100);
       const rzpOrderId = String(orderData.orderId || '');
 
+      const checkoutKey = orderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
+      if (!checkoutKey) {
+        throw new Error('Payment gateway key is not configured.');
+      }
+
       await openRazorpayCheckout({
-        key: orderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_U1vu1rlfL1qiHG',
+        key: checkoutKey,
         amount: orderAmountPaise,
         currency: orderData.currency || 'INR',
         name: 'Meetzy Club',
@@ -368,6 +292,44 @@ export default function BookPage({ params }: BookPageProps) {
     }
   };
 
+  if (loadingCompanion) {
+    return (
+      <div className="min-h-screen bg-paper flex flex-col justify-between text-ink">
+        <Navbar />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="rounded-3xl border-3 border-ink bg-white p-8 shadow-brutal text-center space-y-3 max-w-sm w-full">
+            <Loader2 className="h-8 w-8 animate-spin text-ink mx-auto" />
+            <p className="font-display font-black text-ink">Loading host booking details...</p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!companion) {
+    return (
+      <div className="min-h-screen bg-paper flex flex-col justify-between text-ink">
+        <Navbar />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="rounded-3xl border-3 border-ink bg-white p-8 shadow-brutal text-center space-y-4 max-w-md w-full">
+            <h1 className="font-display text-2xl font-black text-ink">Host Profile Unavailable</h1>
+            <p className="text-xs font-bold text-ink-soft">
+              We could not find this host profile. Browse open verified hosts to continue.
+            </p>
+            <Link
+              href="/explore"
+              className="inline-flex items-center gap-2 rounded-xl border-2 border-ink bg-lime px-5 py-2.5 font-display text-xs font-black text-ink shadow-brutal-xs"
+            >
+              <span>Back to Explore</span>
+            </Link>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   // SUCCESS SCREEN
   if (bookingSuccess) {
     return (
@@ -394,7 +356,7 @@ export default function BookPage({ params }: BookPageProps) {
                 Secret Meetup Start Code
               </span>
               <div className="font-mono text-3xl font-black tracking-widest text-ink">
-                {startCode || '7492'}
+                {startCode}
               </div>
               <p className="text-[11px] font-bold text-ink-soft">
                 Only share this 4-digit code in-person when you meet at the public venue.
@@ -531,7 +493,12 @@ export default function BookPage({ params }: BookPageProps) {
                 return (
                   <div
                     key={act.slug}
-                    onClick={() => setSelectedActivity(act.slug)}
+                    onClick={() => {
+                      if (selectedActivity !== act.slug) {
+                        setSelectedActivity(act.slug);
+                        setMeetingPlace('');
+                      }
+                    }}
                     className={`p-4 rounded-2xl border-2 border-ink cursor-pointer transition-all flex items-center justify-between ${
                       isSelected
                         ? 'bg-ink text-white shadow-brutal'
@@ -745,7 +712,7 @@ export default function BookPage({ params }: BookPageProps) {
             {/* Quick Picks */}
             <div className="space-y-2">
               <label className="block text-xs font-black uppercase tracking-wider text-ink">
-                Quick picks in {companion.city || 'your city'}
+                Quick picks for {selectedActivityMeta.name} in {cityDisplayName}
               </label>
 
               <div className="flex flex-wrap gap-2">
@@ -772,7 +739,7 @@ export default function BookPage({ params }: BookPageProps) {
             {/* Custom Public Place Input */}
             <div className="space-y-1.5 pt-2">
               <label className="block text-xs font-black uppercase tracking-wider text-ink">
-                Name a public place in {companion.city || 'your city'}
+                Name a {selectedActivityMeta.name.toLowerCase()} spot or public place in {cityDisplayName}
               </label>
               <div className="relative">
                 <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted" />
@@ -780,7 +747,7 @@ export default function BookPage({ params }: BookPageProps) {
                   type="text"
                   value={meetingPlace}
                   onChange={(e) => setMeetingPlace(e.target.value)}
-                  placeholder="e.g., Third Wave Coffee, MG Road"
+                  placeholder={`e.g., ${quickVenues[0] || `Public venue in ${cityDisplayName}`}`}
                   className="w-full rounded-xl border-2 border-ink bg-white pl-10 pr-4 py-3 font-display text-sm font-bold text-ink focus:outline-none focus:shadow-brutal"
                 />
               </div>
@@ -885,7 +852,7 @@ export default function BookPage({ params }: BookPageProps) {
                 <span>Protected by Meetzy Club: your payment is held until you meet.</span>
               </div>
               <p>
-                Declined, or withdrawn before it&apos;s accepted? The full amount is back in your Companio wallet at once. Not accepted within 12 hours (not counting 11 pm–8 am)? It&apos;s back within about an hour of that deadline. Use it for any meetup, or send it back to the card or UPI you paid with, minus a 12% processing fee. If your companion accepts and then doesn&apos;t turn up, tap &ldquo;No, it didn&apos;t happen&rdquo; on the meetup and our team checks it.
+                Cancelled before completion, declined, or expired after 12 hours? We deduct a 25% cancellation and gateway processing fee and refund 75% directly back to the card or UPI you paid with. If your host confirms and fails to turn up, tap &ldquo;No, it didn&apos;t happen&rdquo; on the meetup and our team checks it.
               </p>
               <p>
                 Booked for {duration} {duration === 1 ? 'hour' : 'hours'}. If you both want longer on the day, you can ask {companion.name} for extra time.
@@ -918,15 +885,15 @@ export default function BookPage({ params }: BookPageProps) {
                 <input
                   type="tel"
                   maxLength={10}
-                  readOnly={Boolean(isAuthenticated && user?.phone)}
+                  readOnly={Boolean(isAuthenticated && (user?.phone || memberProfile?.phone))}
                   value={memberPhone}
                   onChange={(e) => {
-                    if (isAuthenticated && user?.phone) return;
+                    if (isAuthenticated && (user?.phone || memberProfile?.phone)) return;
                     setMemberPhone(e.target.value.replace(/\D/g, ''));
                   }}
                   placeholder="10-digit Phone (+91)"
                   className={`rounded-xl border-2 border-ink px-3 py-2 font-mono text-xs font-bold text-ink focus:outline-none ${
-                    isAuthenticated && user?.phone
+                    isAuthenticated && (user?.phone || memberProfile?.phone)
                       ? 'bg-paper-deep/60 cursor-not-allowed'
                       : 'bg-paper focus:bg-white'
                   }`}
@@ -948,38 +915,23 @@ export default function BookPage({ params }: BookPageProps) {
               </div>
             </div>
 
-            {/* Payment Method Selector */}
+            {/* Payment Method (Razorpay Real-Money Escrow Only) */}
             <div className="space-y-2">
               <label className="block text-xs font-black uppercase tracking-wider text-ink">
                 Payment Method
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('RAZORPAY')}
-                  className={`p-3 rounded-2xl border-2 border-ink font-display text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition ${
-                    paymentMethod === 'RAZORPAY'
-                      ? 'bg-ink text-white shadow-brutal'
-                      : 'bg-white text-ink hover:bg-paper'
-                  }`}
-                >
-                  <CreditCard className="h-4 w-4" />
-                  <span>Razorpay / UPI</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('WALLET')}
-                  className={`p-3 rounded-2xl border-2 border-ink font-display text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition ${
-                    paymentMethod === 'WALLET'
-                      ? 'bg-ink text-white shadow-brutal'
-                      : 'bg-white text-ink hover:bg-paper'
-                  }`}
-                >
-                  <Coins className="h-4 w-4 text-sunny" />
-                  <span>Wallet ({user?.coinBalance ?? 0} Coins)</span>
-                </button>
+              <div className="p-3.5 rounded-2xl border-2 border-ink bg-ink text-white shadow-brutal flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-display text-xs font-black">
+                  <CreditCard className="h-4 w-4 text-lime" />
+                  <span>Razorpay / UPI / Cards</span>
+                </div>
+                <span className="rounded-lg bg-lime px-2 py-0.5 text-[10px] font-black uppercase text-ink">
+                  Escrow Protected
+                </span>
               </div>
+              <p className="text-[11px] font-bold text-ink-muted">
+                Meetup bookings require real INR via Razorpay Escrow. Chat Coins are used exclusively for in-app messaging.
+              </p>
             </div>
 
             {/* Step 5 Validation Check */}
@@ -987,8 +939,7 @@ export default function BookPage({ params }: BookPageProps) {
               const isNameValid = Boolean(memberName && memberName.trim().length >= 2);
               const isPhoneValid = memberPhone.replace(/\D/g, '').length === 10;
               const isPlatonicValid = Boolean(agreedPlatonic);
-              const isWalletSufficient = paymentMethod !== 'WALLET' || (user?.coinBalance ?? 0) >= price.totalPayable;
-              const isStep5Valid = isNameValid && isPhoneValid && isPlatonicValid && isWalletSufficient;
+              const isStep5Valid = isNameValid && isPhoneValid && isPlatonicValid;
 
               return (
                 <>
@@ -999,7 +950,6 @@ export default function BookPage({ params }: BookPageProps) {
                         {!isNameValid && <li>Enter your full name (at least 2 characters)</li>}
                         {!isPhoneValid && <li>Enter 10-digit mobile number ({memberPhone.replace(/\D/g, '').length}/10 entered)</li>}
                         {!isPlatonicValid && <li>Confirm the 100% platonic meetup agreement</li>}
-                        {!isWalletSufficient && <li>Insufficient wallet coins (need {price.totalPayable - (user?.coinBalance ?? 0)} more coins or switch to Razorpay / UPI)</li>}
                       </ul>
                     </div>
                   )}

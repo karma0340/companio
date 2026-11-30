@@ -2,11 +2,9 @@
 
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import { debitCoins } from '@/lib/wallet';
 import { calculateEscrowBreakdown } from '@/lib/escrow';
 import { verifyRazorpaySignature } from '@/lib/razorpay';
-import { getSession } from '@/lib/session';
-import { CoinTransactionType } from '@prisma/client';
+import { getSession, setSessionCookie } from '@/lib/session';
 
 export interface CreateBookingInput {
   companionId: string;
@@ -30,21 +28,31 @@ export interface CreateBookingInput {
 function parseScheduledDate(dateStr: string, timeStr?: string): Date {
   try {
     const lower = (timeStr || '').toLowerCase();
-    let defaultHour = 16;
-    if (lower.includes('morning')) defaultHour = 8;
-    else if (lower.includes('afternoon')) defaultHour = 13;
-    else if (lower.includes('evening')) defaultHour = 17;
+    let hours = 17;
+    let minutes = 0;
 
-    const cleanTime = (timeStr || '').replace(/[^0-9:]/g, '').trim();
-    const parts = cleanTime.split(':');
-    const parsedHour = parts[0] ? parseInt(parts[0], 10) : NaN;
-    const hours = !isNaN(parsedHour) && parsedHour >= 0 && parsedHour <= 23 ? parsedHour : defaultHour;
-    const minutes = parts[1] ? parseInt(parts[1], 10) || 0 : 0;
+    if (lower.includes('morning')) hours = 8;
+    else if (lower.includes('afternoon')) hours = 13;
+    else if (lower.includes('evening')) hours = 17;
+    else {
+      const explicitMatch = lower.match(/(\d{1,2}):(\d{2})/);
+      if (explicitMatch) {
+        const h = parseInt(explicitMatch[1], 10);
+        const m = parseInt(explicitMatch[2], 10);
+        if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+          hours = h;
+          minutes = m;
+        }
+      }
+    }
 
-    const d = new Date(dateStr);
-    if (!isNaN(d.getTime())) {
-      d.setHours(hours, minutes, 0, 0);
-      return d;
+    const isoDateOnly = String(dateStr || '').trim().split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(isoDateOnly)) {
+      const istIso = `${isoDateOnly}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00+05:30`;
+      const parsed = new Date(istIso);
+      if (!isNaN(parsed.getTime())) {
+        return parsed;
+      }
     }
   } catch {}
   return new Date(Date.now() + 86400000);
@@ -74,20 +82,25 @@ export async function createBookingAction(input: CreateBookingInput) {
     const startCode = Math.floor(1000 + Math.random() * 9000).toString();
     const bookingId = `cmp-book-${Math.floor(100000 + Math.random() * 900000)}`;
 
-    // Verify Razorpay cryptographic signature strictly on Razorpay payments
-    if (input.paymentMethod !== 'WALLET') {
-      const orderId = String(input.razorpayOrderId || '');
-      const paymentId = String(input.razorpayPaymentId || '');
-      if (!paymentId) {
-        return { success: false, error: 'Payment confirmation ID is missing.' };
-      }
-      const sigResult = verifyRazorpaySignature(orderId, paymentId, input.razorpaySignature);
-      if (!sigResult.isValid) {
-        return {
-          success: false,
-          error: sigResult.reason || 'Payment signature verification failed.',
-        };
-      }
+    // Verify Razorpay cryptographic signature strictly on every meetup booking (never allow bonus/wallet coins for meetup payouts)
+    if (input.paymentMethod === 'WALLET') {
+      return {
+        success: false,
+        error: 'Meetup bookings require real INR payment via Razorpay. Wallet coins can only be used for in-app chat messages.',
+      };
+    }
+
+    const orderId = String(input.razorpayOrderId || '');
+    const paymentId = String(input.razorpayPaymentId || '');
+    if (!paymentId) {
+      return { success: false, error: 'Payment confirmation ID is missing.' };
+    }
+    const sigResult = verifyRazorpaySignature(orderId, paymentId, input.razorpaySignature);
+    if (!sigResult.isValid) {
+      return {
+        success: false,
+        error: sigResult.reason || 'Payment signature verification failed.',
+      };
     }
 
     // Resolve authenticated member record
@@ -109,28 +122,44 @@ export async function createBookingAction(input: CreateBookingInput) {
       };
     }
 
+    // Persist member name / mobile number entered at checkout if missing on DB record
+    const trimmedCheckoutName = input.memberName?.trim();
+    const shouldPersistName =
+      Boolean(trimmedCheckoutName && trimmedCheckoutName.length >= 2) &&
+      (!user.name || user.name === 'Member' || user.name === 'Meetzy Club Member');
+    let shouldPersistPhone = false;
+    if (!user.phone && cleanPhone.length === 13) {
+      const existingPhoneOwner = await prisma.user.findUnique({
+        where: { phone: cleanPhone },
+        select: { id: true },
+      });
+      if (!existingPhoneOwner || existingPhoneOwner.id === user.id) {
+        shouldPersistPhone = true;
+      }
+    }
+
+    if (shouldPersistName || shouldPersistPhone) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(shouldPersistName && trimmedCheckoutName ? { name: trimmedCheckoutName } : {}),
+          ...(shouldPersistPhone ? { phone: cleanPhone } : {}),
+        },
+      });
+      if (session) {
+        await setSessionCookie({
+          ...session,
+          name: user.name || session.name,
+          phone: user.phone || session.phone || '',
+        }).catch(() => {});
+      }
+    }
+
     if (companion.userId === user.id) {
       return {
         success: false,
         error: 'You cannot book your own companion profile.',
       };
-    }
-
-    if (input.paymentMethod === 'WALLET') {
-      if (user.coinBalance < breakdown.totalAmount) {
-        return {
-          success: false,
-          error: `Insufficient wallet coins. You have ${user.coinBalance} coins, but ${breakdown.totalAmount} coins are needed.`,
-        };
-      }
-
-      await debitCoins({
-        userId: user.id,
-        amount: Math.round(breakdown.totalAmount),
-        type: CoinTransactionType.MEETUP_PAYMENT,
-        description: `Escrow payment for meetup with ${companion.displayName} (Booking #${bookingId})`,
-        referenceId: bookingId,
-      });
     }
 
     const cityId = companion.cityId;
@@ -176,6 +205,8 @@ export async function createBookingAction(input: CreateBookingInput) {
         companionFee: breakdown.companionFee, // 70% fixed Host Share
         platformFee: breakdown.platformFee,
         gstAmount: breakdown.gstAmount,
+        razorpayOrderId: orderId || null,
+        razorpayPaymentId: paymentId,
         verificationPin: startCode,
         status: 'PENDING_ACCEPTANCE',
         escrowStatus: 'HELD_IN_ESCROW',
@@ -192,8 +223,8 @@ export async function createBookingAction(input: CreateBookingInput) {
           amount: breakdown.totalAmount,
           feeAmount: breakdown.platformShareTotal,
           netAmount: breakdown.companionFee,
-          gateway: input.paymentMethod === 'WALLET' ? 'WALLET' : 'RAZORPAY',
-          gatewayTransactionId: input.razorpayPaymentId || `wallet_escrow_${Date.now()}`,
+          gateway: 'RAZORPAY',
+          gatewayTransactionId: input.razorpayPaymentId || paymentId,
           status: 'SUCCESS',
         },
       })

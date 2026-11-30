@@ -40,6 +40,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/toast';
 import { useAuth } from '@/context/auth-context';
+import { useCollectionsStore } from '@/lib/store/useCollectionsStore';
 import { CITIES } from '@/lib/data/cities';
 import { AvatarVector, GenderType } from '@/components/ui/avatar-vector';
 import { CoinTopupModal } from '@/components/chat/coin-topup-modal';
@@ -84,9 +85,11 @@ function DashboardContent() {
   // Profile Edit State
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
   const [editCity, setEditCity] = useState('chandigarh');
   const [editArea, setEditArea] = useState('');
   const [editBio, setEditBio] = useState('');
+  const [editEmergencyContact, setEditEmergencyContact] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Live Bookings State
@@ -98,40 +101,37 @@ function DashboardContent() {
   const [reminderEmails, setReminderEmails] = useState(true);
   const [analyticsEnabled, setAnalyticsEnabled] = useState(true);
 
-  // Active pass details
+  // Active pass & Host settlement details
   const [passData, setPassData] = useState<any>(null);
+  const [hostWalletSummary, setHostWalletSummary] = useState<{
+    withdrawableBalance: number;
+    pendingSettlementBalance: number;
+    nextUnlockAt: string | null;
+    upiId: string;
+  } | null>(null);
   const [notifications, setNotifications] = useState<
     Array<{ id: string; title: string; message: string; time: string; isUnread?: boolean }>
   >([]);
-  const [savedCompanions, setSavedCompanions] = useState<
-    Array<{
-      id: string;
-      displayName: string;
-      city: string;
-      locality: string;
-      hourlyRate: number;
-      ratingAverage: number;
-      avatarUrl: string | null;
-      isAvailable: boolean;
-    }>
-  >([]);
+  const { savedCompanions, toggleBookmark } = useCollectionsStore();
 
   useEffect(() => {
     if (user || memberProfile) {
       setEditName(memberProfile?.fullName || user?.name || '');
+      setEditPhone((user?.phone || memberProfile?.phone || '').replace(/\D/g, '').slice(-10));
       setEditCity(memberProfile?.city || user?.city || 'chandigarh');
       setEditArea(memberProfile?.area || user?.area || '');
       setEditBio(memberProfile?.bio || user?.bio || '');
+      setEditEmergencyContact(memberProfile?.emergencyContact || user?.emergencyContact || '');
     }
   }, [user, memberProfile]);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [passRes, notifRes, bookmarkRes] = await Promise.all([
+        const [passRes, notifRes, payoutsRes] = await Promise.all([
           fetch('/api/passes/active', { cache: 'no-store' }),
           fetch('/api/notifications', { cache: 'no-store' }),
-          fetch('/api/companions/bookmarks', { cache: 'no-store' }),
+          hostProfile ? fetch('/api/wallet/payouts', { cache: 'no-store' }) : Promise.resolve(null),
         ]);
 
         const passJson = await passRes.json();
@@ -146,10 +146,15 @@ function DashboardContent() {
           }
         }
 
-        if (bookmarkRes.ok) {
-          const bookmarkJson = await bookmarkRes.json();
-          if (Array.isArray(bookmarkJson.companions)) {
-            setSavedCompanions(bookmarkJson.companions);
+        if (payoutsRes && payoutsRes.ok) {
+          const payoutsJson = await payoutsRes.json();
+          if (payoutsJson.success) {
+            setHostWalletSummary({
+              withdrawableBalance: Number(payoutsJson.withdrawableBalance ?? 0),
+              pendingSettlementBalance: Number(payoutsJson.pendingSettlementBalance ?? 0),
+              nextUnlockAt: payoutsJson.nextUnlockAt || null,
+              upiId: payoutsJson.upiId || '',
+            });
           }
         }
       } catch (err) {
@@ -175,7 +180,7 @@ function DashboardContent() {
     if (isAuthenticated) {
       loadData();
     }
-  }, [isAuthenticated, user]);
+  }, [isAuthenticated, user, hostProfile]);
 
   // Greeting by hour
   const getGreeting = () => {
@@ -190,10 +195,10 @@ function DashboardContent() {
   const displayPhone =
     cleanPhone.length === 10
       ? `+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)}`
-      : user?.phone || '+91 85434 52677';
+      : user?.phone || user?.email || 'No mobile linked';
 
-  const referralCode = user?.referralCode || 'ZXZ2PBZ';
-  const referralLink = `https://trycompanio.in/?invite=${referralCode}`;
+  const referralCode = user?.referralCode || '';
+  const referralLink = referralCode ? `https://meetzy.club/?ref=${referralCode}` : 'https://meetzy.club/';
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,9 +209,11 @@ function DashboardContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName: editName.trim(),
+          phone: editPhone.replace(/\D/g, '').slice(-10),
           city: editCity,
           area: editArea.trim(),
           bio: editBio.trim(),
+          emergencyContact: editEmergencyContact.replace(/\D/g, '').slice(-10),
         }),
       });
       const data = await res.json();
@@ -288,25 +295,68 @@ function DashboardContent() {
 
         {/* Host Onboarding or Studio Switch Banner */}
         {hostProfile ? (
-          <div className="rounded-2xl border-2 border-ink bg-[#D4F7A5]/70 p-4 sm:p-5 shadow-brutal-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-ink" />
-                <h2 className="font-display text-sm font-black text-ink uppercase">
-                  Host Studio Active ({hostProfile.displayName})
-                </h2>
+          <div className="rounded-2xl border-2 border-ink bg-[#D4F7A5]/70 p-4 sm:p-5 shadow-brutal-xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-ink" />
+                  <h2 className="font-display text-sm font-black text-ink uppercase">
+                    Host Studio Active ({hostProfile.displayName})
+                  </h2>
+                </div>
+                <p className="text-xs font-bold text-ink-soft">
+                  Manage your incoming meetup requests, 4-digit Start PIN verification, UPI editing, and 70% cashouts from Host Studio.
+                </p>
               </div>
-              <p className="text-xs font-bold text-ink-soft">
-                Manage your incoming meetup requests, 4-digit Start PIN verification, and 70% UPI cashouts from your Host Studio.
-              </p>
+              <Link
+                href="/companion/dashboard"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-ink bg-ink text-white px-4 py-2 font-display text-xs font-black shadow-brutal-xs hover:bg-ink/90 transition cursor-pointer shrink-0"
+              >
+                <span>Open Host Studio</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <Link
-              href="/companion/dashboard"
-              className="inline-flex items-center gap-1 rounded-xl border-2 border-ink bg-ink text-white px-4 py-2 font-display text-xs font-black shadow-brutal-xs hover:bg-ink/90 transition cursor-pointer shrink-0"
-            >
-              <span>Open Host Studio</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+
+            {hostWalletSummary && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t-2 border-ink/15 pt-3 text-xs">
+                <div className="rounded-xl border border-ink bg-white px-3 py-2">
+                  <span className="block text-[10px] font-black uppercase text-ink-muted">
+                    Withdrawable Cash (Released)
+                  </span>
+                  <span className="font-display text-base font-black text-emerald-700">
+                    INR {hostWalletSummary.withdrawableBalance.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-ink bg-white px-3 py-2">
+                  <span className="block text-[10px] font-black uppercase text-ink-muted">
+                    In 2-Day (T+2) Razorpay Hold
+                  </span>
+                  <span className="font-display text-base font-black text-amber-800">
+                    INR {hostWalletSummary.pendingSettlementBalance.toLocaleString('en-IN')}
+                  </span>
+                  {hostWalletSummary.pendingSettlementBalance > 0 && (
+                    <span className="block text-[10px] font-bold text-ink-muted">
+                      Unlocks after 2 days &amp; Razorpay release
+                      {hostWalletSummary.nextUnlockAt
+                        ? ` (${new Date(hostWalletSummary.nextUnlockAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            timeZone: 'Asia/Kolkata',
+                          })})`
+                        : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="rounded-xl border border-ink bg-white px-3 py-2">
+                  <span className="block text-[10px] font-black uppercase text-ink-muted">
+                    Linked Payout UPI
+                  </span>
+                  <span className="font-mono text-xs font-black text-ink break-all">
+                    {hostWalletSummary.upiId || 'Not set yet'}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="rounded-2xl border-2 border-ink bg-sunny/60 p-4 sm:p-5 shadow-brutal-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -681,7 +731,7 @@ function DashboardContent() {
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Link
-                      href={`/companion/${comp.id}`}
+                      href={`/companions/${comp.id}`}
                       className="rounded-xl border-2 border-ink bg-lime px-3 py-1.5 font-display text-xs font-black text-ink hover:bg-lime/80"
                     >
                       View
@@ -689,14 +739,11 @@ function DashboardContent() {
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await fetch('/api/companions/bookmarks', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ companionId: comp.id }),
-                        });
-                        if (res.ok) {
-                          setSavedCompanions((prev) => prev.filter((item) => item.id !== comp.id));
-                          toast.success('Removed from Saved companions.');
+                        const result = await toggleBookmark(comp.id);
+                        if (result.ok) {
+                          toast.success('Removed from Saved favorites.');
+                        } else if (result.error) {
+                          toast.error(result.error);
                         }
                       }}
                       className="rounded-xl border-2 border-ink bg-cream px-2.5 py-1.5 text-xs font-black text-ink hover:bg-rose-50 cursor-pointer"
@@ -758,8 +805,8 @@ function DashboardContent() {
               </div>
 
               <div className="rounded-xl border-2 border-ink bg-paper p-4 space-y-1">
-                <div className="text-[10px] font-black uppercase text-ink-muted">Companio Trust &amp; Grievance</div>
-                <div className="font-display text-base font-black text-ink">support@trycompanio.in</div>
+                <div className="text-[10px] font-black uppercase text-ink-muted">Meetzy Club Trust &amp; Grievance</div>
+                <div className="font-display text-base font-black text-ink">meetzyclub@gmail.com</div>
                 <p className="text-xs text-ink-soft">Average response time is under 15 minutes.</p>
               </div>
             </div>
@@ -789,15 +836,33 @@ function DashboardContent() {
 
               {isEditingProfile ? (
                 <form onSubmit={handleSaveProfile} className="space-y-4 pt-1">
-                  <div className="space-y-1">
-                    <label className="text-xs font-black uppercase text-ink">Your Name</label>
-                    <input
-                      type="text"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      placeholder="e.g. Nikhil"
-                      className="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-sm font-bold text-ink focus:outline-none focus:bg-white"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-black uppercase text-ink">Your Name</label>
+                      <input
+                        type="text"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        placeholder="e.g. Nikhil"
+                        className="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-sm font-bold text-ink focus:outline-none focus:bg-white"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-black uppercase text-ink">Mobile Number (+91)</label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        readOnly={cleanPhone.length === 10}
+                        value={editPhone}
+                        onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="10-digit mobile number"
+                        className={`w-full rounded-xl border-2 border-ink px-3 py-2 font-mono text-sm font-bold text-ink focus:outline-none ${
+                          cleanPhone.length === 10 ? 'bg-paper-deep/50 cursor-not-allowed' : 'bg-paper focus:bg-white'
+                        }`}
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -836,6 +901,19 @@ function DashboardContent() {
                       onChange={(e) => setEditBio(e.target.value)}
                       placeholder="A line or two helps companions know who they're meeting..."
                       className="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-xs font-bold text-ink focus:outline-none focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-black uppercase text-ink">Emergency Contact (+91, Optional)</label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={editEmergencyContact}
+                      onChange={(e) => setEditEmergencyContact(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="10-digit SOS backup number"
+                      className="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-mono text-xs font-bold text-ink focus:outline-none focus:bg-white"
                     />
                   </div>
 

@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { calculateEscrowBreakdown } from "./escrow";
+import { createRazorpayRefund, isRazorpayConfigured } from "./razorpay";
 import { HostLevel } from "@prisma/client";
 
 export type BookingStatusType =
@@ -41,6 +42,7 @@ export interface BookingRecord {
   companionFee: number; // Fixed 70% Host Share
   platformFee: number;
   gstAmount: number;
+  razorpayPaymentId?: string | null;
   escrowStatus: EscrowStatusType;
   status: BookingStatusType;
   verificationPin: string;
@@ -48,6 +50,14 @@ export interface BookingRecord {
   sessionStartedAt?: string | null;
   sessionEndedAt?: string | null;
   hostAcceptanceDeadline: string;
+  hostScore?: number | null;
+  hostComment?: string | null;
+  hostReviewedAt?: string | null;
+  memberReview?: {
+    score: number;
+    comment: string | null;
+    createdAt: string;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,6 +79,11 @@ export function sanitizeBookingForViewer(
 }
 
 function mapPrismaBooking(dbRecord: any): BookingRecord {
+  const defaultAvatar =
+    dbRecord.companion?.gender === "male"
+      ? "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/aarav-mum.jpg"
+      : "https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/ananya-del.jpg";
+
   return {
     id: dbRecord.id,
     bookingNumber: dbRecord.bookingNumber,
@@ -78,9 +93,7 @@ function mapPrismaBooking(dbRecord: any): BookingRecord {
     companionId: dbRecord.companionId,
     companionUserId: dbRecord.companion?.userId || undefined,
     companionName: dbRecord.companion?.displayName || "Companion",
-    companionAvatar:
-      dbRecord.companion?.avatarUrl ||
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80",
+    companionAvatar: dbRecord.companion?.avatarUrl || defaultAvatar,
     companionUpiId: dbRecord.companion?.upiId || null,
     cityId: dbRecord.cityId,
     cityName: dbRecord.city?.name || "Chandigarh",
@@ -96,6 +109,7 @@ function mapPrismaBooking(dbRecord: any): BookingRecord {
     companionFee: Number(dbRecord.companionFee),
     platformFee: Number(dbRecord.platformFee),
     gstAmount: Number(dbRecord.gstAmount),
+    razorpayPaymentId: dbRecord.razorpayPaymentId || null,
     escrowStatus: dbRecord.escrowStatus as EscrowStatusType,
     status: dbRecord.status as BookingStatusType,
     verificationPin: dbRecord.verificationPin,
@@ -103,9 +117,183 @@ function mapPrismaBooking(dbRecord: any): BookingRecord {
     sessionStartedAt: dbRecord.sessionStartedAt?.toISOString() || null,
     sessionEndedAt: dbRecord.sessionEndedAt?.toISOString() || null,
     hostAcceptanceDeadline: dbRecord.hostAcceptanceDeadline.toISOString(),
+    hostScore: dbRecord.hostScore ?? null,
+    hostComment: dbRecord.hostComment ?? null,
+    hostReviewedAt: dbRecord.hostReviewedAt ? dbRecord.hostReviewedAt.toISOString() : null,
+    memberReview: dbRecord.review
+      ? {
+          score: dbRecord.review.score,
+          comment: dbRecord.review.comment ?? null,
+          createdAt: dbRecord.review.createdAt.toISOString(),
+        }
+      : null,
     createdAt: dbRecord.createdAt.toISOString(),
     updatedAt: dbRecord.updatedAt.toISOString(),
   };
+}
+
+export async function refundEscrowCoinsIfWalletPaid(params: {
+  bookingId: string;
+  memberId: string;
+  totalAmount: number;
+  bookingNumber: string;
+  reason: string;
+  refundPercent?: number;
+}): Promise<boolean> {
+  try {
+    const walletDeposit = await prisma.transaction.findFirst({
+      where: {
+        bookingId: params.bookingId,
+        type: "ESCROW_DEPOSIT",
+        gateway: "WALLET",
+        status: "SUCCESS",
+      },
+      select: { id: true, amount: true },
+    });
+
+    if (!walletDeposit) return false;
+
+    const alreadyRefunded = await prisma.coinTransaction.findFirst({
+      where: {
+        userId: params.memberId,
+        type: "MEETUP_REFUND",
+        referenceId: params.bookingId,
+      },
+      select: { id: true },
+    });
+
+    if (alreadyRefunded) return false;
+
+    const safePercent = Math.min(1, Math.max(0, params.refundPercent ?? 0.75));
+    const coinsToRefund = Math.round(Number(walletDeposit.amount || params.totalAmount) * safePercent);
+    if (coinsToRefund <= 0) return false;
+
+    const { creditCoins } = await import("@/lib/wallet");
+    await creditCoins({
+      userId: params.memberId,
+      amount: coinsToRefund,
+      type: "MEETUP_REFUND",
+      description: `${params.reason} · #${params.bookingNumber} (75% refund: +${coinsToRefund} Coins)`,
+      referenceId: params.bookingId,
+    });
+    return true;
+  } catch (err) {
+    console.warn("[WALLET ESCROW COIN REFUND WARN]:", (err as Error).message);
+    return false;
+  }
+}
+
+export async function refundEscrowPaymentIfNeeded(params: {
+  bookingId: string;
+  memberId: string;
+  totalAmount: number;
+  bookingNumber: string;
+  razorpayPaymentId?: string | null;
+  reason: string;
+  refundPercent?: number;
+}): Promise<{
+  refunded: boolean;
+  refundAmount: number;
+  deductionAmount: number;
+  refundId?: string;
+  via?: "WALLET" | "RAZORPAY";
+}> {
+  const safePercent = Math.min(1, Math.max(0, params.refundPercent ?? 0.75));
+  const totalInr = Math.max(0, Number(params.totalAmount) || 0);
+  const refundAmount = Math.round(totalInr * safePercent * 100) / 100;
+  const deductionAmount = Math.round((totalInr - refundAmount) * 100) / 100;
+
+  // Record 25% CANCELLATION_PENALTY in DB idempotently when a deduction applies
+  if (deductionAmount > 0) {
+    try {
+      const existingPenalty = await prisma.transaction.findFirst({
+        where: {
+          bookingId: params.bookingId,
+          type: "CANCELLATION_PENALTY",
+        },
+        select: { id: true },
+      });
+      if (!existingPenalty) {
+        await prisma.transaction.create({
+          data: {
+            bookingId: params.bookingId,
+            userId: params.memberId,
+            type: "CANCELLATION_PENALTY",
+            amount: deductionAmount,
+            feeAmount: 0,
+            netAmount: deductionAmount,
+            gateway: "RAZORPAY",
+            gatewayTransactionId: `pen_${params.bookingNumber}`,
+            status: "SUCCESS",
+          },
+        });
+      }
+    } catch (penErr) {
+      console.warn("[CANCELLATION PENALTY RECORD WARN]:", (penErr as Error).message);
+    }
+  }
+
+  const walletRefunded = await refundEscrowCoinsIfWalletPaid({
+    ...params,
+    refundPercent: safePercent,
+  });
+  if (walletRefunded) {
+    return { refunded: true, refundAmount, deductionAmount, via: "WALLET" };
+  }
+
+  let rzpPaymentId = params.razorpayPaymentId || "";
+  if (!rzpPaymentId) {
+    const rzpDeposit = await prisma.transaction.findFirst({
+      where: {
+        bookingId: params.bookingId,
+        type: "ESCROW_DEPOSIT",
+        gateway: "RAZORPAY",
+        status: "SUCCESS",
+      },
+      select: { gatewayTransactionId: true },
+    });
+    rzpPaymentId = rzpDeposit?.gatewayTransactionId || "";
+  }
+
+  if (rzpPaymentId && rzpPaymentId.startsWith("pay_") && isRazorpayConfigured() && refundAmount > 0) {
+    const refundRes = await createRazorpayRefund({
+      paymentId: rzpPaymentId,
+      amountInPaise: Math.round(refundAmount * 100),
+      notes: {
+        bookingId: params.bookingId,
+        bookingNumber: params.bookingNumber,
+        reason: params.reason,
+        refundPercent: String(Math.round(safePercent * 100)),
+        deductionAmount: String(deductionAmount),
+      },
+    });
+    if (refundRes.success) {
+      await prisma.transaction
+        .updateMany({
+          where: {
+            bookingId: params.bookingId,
+            type: "ESCROW_DEPOSIT",
+            gateway: "RAZORPAY",
+          },
+          data: {
+            status: "REFUNDED",
+            feeAmount: deductionAmount,
+            netAmount: refundAmount,
+          },
+        })
+        .catch(() => {});
+      return {
+        refunded: true,
+        refundAmount,
+        deductionAmount,
+        refundId: refundRes.refundId,
+        via: "RAZORPAY",
+      };
+    }
+    console.warn("[RAZORPAY BOOKING REFUND WARN]:", refundRes.error);
+  }
+
+  return { refunded: false, refundAmount, deductionAmount };
 }
 
 export interface CreateBookingInput {
@@ -205,9 +393,10 @@ export async function getBookingById(bookingId: string): Promise<BookingRecord |
       },
       include: {
         member: { select: { id: true, name: true, phone: true } },
-        companion: { select: { id: true, userId: true, displayName: true, avatarUrl: true, upiId: true } },
+        companion: { select: { id: true, userId: true, displayName: true, avatarUrl: true, upiId: true, gender: true } },
         city: { select: { id: true, name: true } },
         activity: { select: { id: true, title: true } },
+        review: { select: { score: true, comment: true, createdAt: true } },
       },
     });
 
@@ -241,9 +430,10 @@ export async function getBookingsForUser(
       where,
       include: {
         member: { select: { id: true, name: true, phone: true } },
-        companion: { select: { id: true, userId: true, displayName: true, avatarUrl: true, upiId: true } },
+        companion: { select: { id: true, userId: true, displayName: true, avatarUrl: true, upiId: true, gender: true } },
         city: { select: { id: true, name: true } },
         activity: { select: { id: true, title: true } },
+        review: { select: { score: true, comment: true, createdAt: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -285,6 +475,14 @@ export async function respondToBooking(
         escrowStatus: "REFUNDED_TO_MEMBER",
       },
     });
+    await refundEscrowPaymentIfNeeded({
+      bookingId: booking.id,
+      memberId: booking.memberId,
+      totalAmount: booking.totalAmount,
+      bookingNumber: booking.bookingNumber,
+      razorpayPaymentId: booking.razorpayPaymentId,
+      reason: "12h host response window expired",
+    });
     return {
       success: false,
       error: "12-hour response window expired. Escrow has been refunded to the member.",
@@ -302,11 +500,23 @@ export async function respondToBooking(
     },
     include: {
       member: { select: { id: true, name: true, phone: true } },
-      companion: { select: { id: true, userId: true, displayName: true, avatarUrl: true, upiId: true } },
+      companion: { select: { id: true, userId: true, displayName: true, avatarUrl: true, upiId: true, gender: true } },
       city: { select: { id: true, name: true } },
       activity: { select: { id: true, title: true } },
+      review: { select: { score: true, comment: true, createdAt: true } },
     },
   });
+
+  if (action === "DECLINE") {
+    await refundEscrowPaymentIfNeeded({
+      bookingId: booking.id,
+      memberId: booking.memberId,
+      totalAmount: booking.totalAmount,
+      bookingNumber: booking.bookingNumber,
+      razorpayPaymentId: booking.razorpayPaymentId,
+      reason: "Booking declined by host",
+    });
+  }
 
   const record = sanitizeBookingForViewer(mapPrismaBooking(updated), hostUserId);
   bookingsStore.set(booking.id, record);
@@ -322,7 +532,7 @@ export async function checkAndExpireSlaBookings(): Promise<{ expiredCount: numbe
         status: "PENDING_ACCEPTANCE",
         hostAcceptanceDeadline: { lt: now },
       },
-      select: { id: true },
+      select: { id: true, memberId: true, totalAmount: true, bookingNumber: true, razorpayPaymentId: true },
     });
 
     if (overdue.length > 0) {
@@ -333,6 +543,17 @@ export async function checkAndExpireSlaBookings(): Promise<{ expiredCount: numbe
           escrowStatus: "REFUNDED_TO_MEMBER",
         },
       });
+
+      for (const b of overdue) {
+        await refundEscrowPaymentIfNeeded({
+          bookingId: b.id,
+          memberId: b.memberId,
+          totalAmount: Number(b.totalAmount),
+          bookingNumber: b.bookingNumber,
+          razorpayPaymentId: b.razorpayPaymentId,
+          reason: "12h host acceptance SLA expired",
+        });
+      }
     }
 
     return {
@@ -352,7 +573,7 @@ export interface PayoutRecord {
   amount: number;
   recipientUpiId: string;
   timestamp: string;
-  status: "SUCCESS";
+  status: "SUCCESS" | "PENDING" | "FAILED";
 }
 
 export interface SessionReviewRecord {
@@ -571,6 +792,8 @@ export async function completeSession(
     console.warn("[REFERRAL REWARD WARN]:", refErr);
   }
 
+  // 70% Host Share stays in T+2 settlement clearing for 2 days until Razorpay releases funds;
+  // do NOT auto-dispatch RazorpayX payouts immediately on meetup completion.
   const record = sanitizeBookingForViewer(mapPrismaBooking(updated), callerUserId);
   bookingsStore.set(booking.id, record);
 
@@ -582,7 +805,7 @@ export async function completeSession(
       utr,
       gateway: "WALLET",
       amount: hostPayoutAmount,
-      recipientUpiId: recipientUpi,
+      recipientUpiId: updated.companion?.upiId || recipientUpi,
       timestamp: now.toISOString(),
       status: "SUCCESS",
     },
@@ -602,7 +825,15 @@ export async function submitSessionReview(input: {
   }
 
   if (booking.memberId !== input.memberId) {
-    return { success: false, error: "Only the member who booked can leave a verified review." };
+    return { success: false, error: "Only the member who booked can leave a verified host review." };
+  }
+
+  // Ensure escrow & payout settlement executes cleanly before storing review
+  if (booking.status !== "COMPLETED") {
+    const completion = await completeSession(booking.id, input.memberId);
+    if (!completion.success) {
+      return { success: false, error: completion.error || "Session must be active or confirmed to review." };
+    }
   }
 
   const clampedScore = Math.max(1, Math.min(5, Math.round(input.score)));
@@ -653,6 +884,50 @@ export async function submitSessionReview(input: {
       createdAt: reviewRecord.createdAt.toISOString(),
     },
   };
+}
+
+export async function submitHostFeedback(input: {
+  bookingId: string;
+  hostUserId: string;
+  score: number;
+  comment?: string;
+}): Promise<{ success: boolean; booking?: BookingRecord; error?: string }> {
+  const booking = await getBookingById(input.bookingId);
+  if (!booking) {
+    return { success: false, error: "Booking record not found." };
+  }
+
+  if (!booking.companionUserId || booking.companionUserId !== input.hostUserId) {
+    return { success: false, error: "Only the assigned Host can submit member feedback." };
+  }
+
+  if (booking.status !== "COMPLETED" && booking.status !== "IN_PROGRESS") {
+    return {
+      success: false,
+      error: "Host feedback can be submitted during or after completing the meetup.",
+    };
+  }
+
+  const clampedScore = Math.max(1, Math.min(5, Math.round(input.score)));
+  const updated = await prisma.booking.update({
+    where: { id: booking.id },
+    data: {
+      hostScore: clampedScore,
+      hostComment: input.comment?.trim() || null,
+      hostReviewedAt: new Date(),
+    },
+    include: {
+      member: { select: { id: true, name: true, phone: true } },
+      companion: { select: { id: true, userId: true, displayName: true, avatarUrl: true, upiId: true, gender: true } },
+      city: { select: { id: true, name: true } },
+      activity: { select: { id: true, title: true } },
+      review: { select: { score: true, comment: true, createdAt: true } },
+    },
+  });
+
+  const record = sanitizeBookingForViewer(mapPrismaBooking(updated), input.hostUserId);
+  bookingsStore.set(booking.id, record);
+  return { success: true, booking: record };
 }
 
 export async function triggerSosAlert(input: {

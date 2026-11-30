@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { uploadHostAvatar } from "@/lib/cloudinary";
+import { isValidUpiId } from "@/lib/razorpay";
+import { getHostWalletSummary } from "@/lib/payouts";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,7 @@ export async function GET() {
     }
 
     const c = user.companion;
+    const walletSummary = await getHostWalletSummary(session.userId);
     return NextResponse.json({
       success: true,
       hasProfile: true,
@@ -54,7 +58,11 @@ export async function GET() {
         totalReviews: c.totalReviews,
         isAvailable: c.isAvailable,
         upiId: c.upiId || "",
-        walletBalance: Number(user.walletBalance || 0),
+        walletBalance: walletSummary.walletBalance,
+        withdrawableBalance: walletSummary.withdrawableBalance,
+        pendingSettlementBalance: walletSummary.pendingSettlementBalance,
+        nextUnlockAt: walletSummary.nextUnlockAt,
+        pendingCredits: walletSummary.pendingCredits,
       },
     });
   } catch (error) {
@@ -95,15 +103,19 @@ export async function PATCH(req: NextRequest) {
       const rate = Math.min(1299, Math.max(399, Number(body.hourlyRate) || 499));
       updates.hourlyRate = rate;
     }
-    if (typeof body.upiId === "string") {
-      const cleanUpi = body.upiId.trim();
-      if (cleanUpi && (!cleanUpi.includes("@") || cleanUpi.length < 5)) {
+    if (body.upiId === null || typeof body.upiId === "string") {
+      const cleanUpi = typeof body.upiId === "string" ? body.upiId.trim() : "";
+      if (cleanUpi && !isValidUpiId(cleanUpi)) {
         return NextResponse.json(
-          { error: "Please enter a valid UPI ID (e.g. name@okaxis or mobile@upi)." },
+          { error: "Please enter a valid UPI ID (e.g. name@okaxis or mobile@ybl)." },
           { status: 400 }
         );
       }
       updates.upiId = cleanUpi || null;
+      if (companion.upiId !== (cleanUpi || null)) {
+        updates.razorpayFundAccountId = null;
+        updates.upiVerified = false;
+      }
     }
     if (Array.isArray(body.spokenLanguages) && body.spokenLanguages.length > 0) {
       updates.spokenLanguages = body.spokenLanguages.map((s: unknown) => String(s).trim()).filter(Boolean);
@@ -114,8 +126,30 @@ export async function PATCH(req: NextRequest) {
     if (Array.isArray(body.preferredVenues) && body.preferredVenues.length > 0) {
       updates.preferredVenues = body.preferredVenues.map((s: unknown) => String(s).trim()).filter(Boolean);
     }
+    if (Array.isArray(body.acceptedActivities) && body.acceptedActivities.length > 0) {
+      updates.acceptedActivities = body.acceptedActivities
+        .map((s: unknown) => String(s).trim())
+        .filter(Boolean);
+    }
     if (typeof body.isAvailable === "boolean") {
       updates.isAvailable = body.isAvailable;
+    }
+
+    if (typeof body.avatarImage === "string" && body.avatarImage.trim().length > 0) {
+      const rawAvatar = body.avatarImage.trim();
+      if (rawAvatar.startsWith("data:")) {
+        try {
+          const uploaded = await uploadHostAvatar(rawAvatar);
+          updates.avatarUrl = uploaded.avatarUrl;
+          updates.blurredAvatarUrl = uploaded.blurredAvatarUrl;
+        } catch {
+          updates.avatarUrl = rawAvatar;
+          updates.blurredAvatarUrl = rawAvatar;
+        }
+      } else if (rawAvatar.startsWith("http")) {
+        updates.avatarUrl = rawAvatar;
+        updates.blurredAvatarUrl = rawAvatar;
+      }
     }
 
     const updated = await prisma.companion.update({
@@ -123,15 +157,31 @@ export async function PATCH(req: NextRequest) {
       data: updates as any,
     });
 
+    // Keep core User record synced with Host Studio profile changes
+    if (updates.locality !== undefined || updates.bio !== undefined || updates.avatarUrl !== undefined) {
+      await prisma.user
+        .update({
+          where: { id: session.userId },
+          data: {
+            ...(updates.locality !== undefined ? { area: (updates.locality as string | null) } : {}),
+            ...(updates.bio !== undefined ? { bio: updates.bio as string } : {}),
+            ...(updates.avatarUrl !== undefined ? { avatarUrl: updates.avatarUrl as string } : {}),
+          },
+        })
+        .catch(() => {});
+    }
+
     return NextResponse.json({
       success: true,
       message: "Host profile settings saved!",
       profile: {
         displayName: updated.displayName,
+        avatarUrl: updated.avatarUrl,
         hourlyRate: Number(updated.hourlyRate),
         locality: updated.locality || "",
         bio: updated.bio,
         upiId: updated.upiId || "",
+        acceptedActivities: updated.acceptedActivities,
         availabilitySlots: updated.availabilitySlots,
         preferredVenues: updated.preferredVenues,
         isAvailable: updated.isAvailable,

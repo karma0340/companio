@@ -3,144 +3,77 @@
 import React, { useRef, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { CompanionCard } from '@/components/companion/companion-card';
-import { CompareModal } from '@/components/companion/compare-modal';
+import { CompanionCardSkeleton } from '@/components/companion/companion-card-skeleton';
 import { TiltCard } from '@/components/landing/tilt-card';
-import { Companion, ActivityCategory } from '@/lib/types';
-import { useToast } from '@/components/ui/toast';
+import { Companion } from '@/lib/types';
+import { mapApiCompanionToCard } from '@/lib/companion-mapper';
 
 const FILTERS = [
   { id: 'all', label: 'All Top Rated' },
   { id: 'freeToday', label: 'Free Today' },
   { id: 'weekend', label: 'Weekend Only' },
   { id: 'womenOnly', label: 'Women Hosts' },
+  { id: 'menOnly', label: 'Men Hosts' },
 ];
-
-function mapToActivityCategories(activities: string[] = []): ActivityCategory[] {
-  const mapping: Record<string, ActivityCategory> = {
-    'coffee': 'coffee-chat',
-    'cafe': 'coffee-chat',
-    'shopping': 'shopping-buddy',
-    'styling': 'shopping-buddy',
-    'photo': 'photo-walk',
-    'comedy': 'comedy-and-shows',
-    'city': 'city-guide',
-    'walk': 'walk-and-talk',
-    'gym': 'gym-partner',
-    'fitness': 'gym-partner',
-    'museum': 'city-guide',
-    'book': 'study-buddy',
-    'food': 'food-walk',
-    'co-working': 'career-chat',
-    'sports': 'sports-partner',
-    'movie': 'movie-buddy',
-  };
-
-  const categories = new Set<ActivityCategory>();
-  for (const act of activities) {
-    const lower = act.toLowerCase();
-    let matched = false;
-    for (const [key, cat] of Object.entries(mapping)) {
-      if (lower.includes(key)) {
-        categories.add(cat);
-        matched = true;
-      }
-    }
-    if (!matched) categories.add('coffee-chat');
-  }
-  return Array.from(categories);
-}
 
 interface TopRatedCarouselProps {
   companions?: Companion[];
+  isLoading?: boolean;
+  savedIds?: string[];
+  showExploreButton?: boolean;
 }
 
-export function TopRatedCarousel({ companions: initialCompanions }: TopRatedCarouselProps) {
-  const { toast } = useToast();
+export function TopRatedCarousel({
+  companions: initialCompanions,
+  isLoading: externalLoading = false,
+  savedIds = [],
+  showExploreButton = true,
+}: TopRatedCarouselProps) {
   const [activeFilter, setActiveFilter] = useState('all');
   const [companionsList, setCompanionsList] = useState<Companion[]>(initialCompanions || []);
-  const [compareList, setCompareList] = useState<Companion[]>([]);
-  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [internalLoading, setInternalLoading] = useState<boolean>(
+    !initialCompanions || initialCompanions.length === 0
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  const handleToggleCompare = (comp: Companion) => {
-    setCompareList((prev) => {
-      const exists = prev.some((c) => c.id === comp.id);
-      if (exists) return prev.filter((c) => c.id !== comp.id);
-      if (prev.length >= 3) {
-        toast({
-          title: 'Compare Limit Reached',
-          description: 'You can compare up to 3 companions at once.',
-        });
-        return prev;
-      }
-      const next = [...prev, comp];
-      if (next.length >= 2) {
-        setIsCompareOpen(true);
-      } else {
-        toast({
-          title: 'Added to Compare',
-          description: `Select 1 more companion to compare alongside ${comp.name}.`,
-        });
-      }
-      return next;
-    });
-  };
 
   useEffect(() => {
     if (initialCompanions && initialCompanions.length > 0) {
       setCompanionsList(initialCompanions);
+      setInternalLoading(false);
       return;
     }
 
-    fetch('/api/companions')
+    if (externalLoading) {
+      setInternalLoading(true);
+      return;
+    }
+
+    fetch('/api/companions?limit=48', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.companions)) {
-          const mapped: Companion[] = data.companions.map((c: any) => ({
-            id: c.id,
-            name: c.displayName || c.name,
-            age: 24,
-            gender: (c.gender === 'male' ? 'male' : 'female') as 'female' | 'male',
-            city: c.citySlug,
-            area: c.city,
-            tagline: c.shortBio || 'Verified local companion',
-            about: c.bio || c.shortBio || '',
-            avatarUrl: c.avatarUrl || 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/ananya-del.jpg',
-            languages: c.spokenLanguages || ['English', 'Hindi'],
-            hourlyRate: c.hourlyRate || 499,
-            verifiedId: true,
-            verifiedPhoto: true,
-            rating: c.ratingAverage || 4.9,
-            reviewCount: c.totalReviews || 12,
-            meetupsCount: c.totalReviews || 12,
-            activities: mapToActivityCategories(c.acceptedActivities || []),
-            isFreeToday: c.isAvailable ?? true,
-            acceptsWomenOnly: false,
-            memberSince: '2026',
-            availability: [
-              { days: 'Mon — Fri', hours: '18:00 – 21:00' },
-              { days: 'Sat — Sun', hours: '11:00 – 20:00' },
-            ],
-            reviews: [],
-          }));
-          setCompanionsList(mapped);
+          setCompanionsList(data.companions.map(mapApiCompanionToCard));
         }
       })
-      .catch((err) => console.error('Failed to load top rated companions:', err));
-  }, [initialCompanions]);
+      .catch((err) => console.error('Failed to load companions:', err))
+      .finally(() => setInternalLoading(false));
+  }, [initialCompanions, externalLoading]);
+
+  const loading = externalLoading || (companionsList.length === 0 && internalLoading);
 
   const filteredCompanions = companionsList.filter((comp) => {
     if (activeFilter === 'freeToday') return comp.isFreeToday;
     if (activeFilter === 'weekend') return comp.isWeekendOnly;
-    if (activeFilter === 'womenOnly') return comp.acceptsWomenOnly || comp.gender === 'female';
+    if (activeFilter === 'womenOnly') return comp.gender === 'female';
+    if (activeFilter === 'menOnly') return comp.gender === 'male';
     return true;
   });
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
-      const offset = direction === 'left' ? -380 : 380;
+      const offset = direction === 'left' ? -340 : 340;
       scrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
     }
   };
@@ -149,7 +82,6 @@ export function TopRatedCarousel({ companions: initialCompanions }: TopRatedCaro
     <div className="space-y-6">
       {/* Filter Tabs & Navigation Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Filter Pills */}
         <div className="flex flex-wrap items-center gap-2">
           {FILTERS.map((f) => {
             const isSelected = activeFilter === f.id;
@@ -157,7 +89,10 @@ export function TopRatedCarousel({ companions: initialCompanions }: TopRatedCaro
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setActiveFilter(f.id)}
+                onClick={() => {
+                  setActiveFilter(f.id);
+                  if (scrollRef.current) scrollRef.current.scrollLeft = 0;
+                }}
                 className={`rounded-full border-brutal-sm px-3.5 py-1.5 font-display text-xs font-black transition-all cursor-pointer ${
                   isSelected
                     ? 'bg-pink text-ink shadow-brutal-xs scale-105'
@@ -170,8 +105,8 @@ export function TopRatedCarousel({ companions: initialCompanions }: TopRatedCaro
           })}
         </div>
 
-        {/* Arrow Controls */}
-        <div className="hidden sm:flex items-center gap-2 shrink-0">
+        {/* Swipe Arrow Controls */}
+        <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
           <button
             type="button"
             onClick={() => scroll('left')}
@@ -191,45 +126,67 @@ export function TopRatedCarousel({ companions: initialCompanions }: TopRatedCaro
         </div>
       </div>
 
-      {/* Horizontal Carousel Track */}
-      <div
-        ref={scrollRef}
-        className="flex gap-6 overflow-x-auto pb-6 pt-2 scrollbar-none snap-x snap-mandatory scroll-smooth -mx-4 px-4 sm:mx-0 sm:px-0"
-        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-      >
-        <AnimatePresence mode="popLayout">
-          {filteredCompanions.map((comp) => (
-            <motion.div
-              key={comp.id}
-              layout
-              initial={{ opacity: 0, scale: 0.92 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.92 }}
-              transition={{ duration: 0.3 }}
-              className="w-[310px] sm:w-[350px] shrink-0 snap-start"
-            >
-              <TiltCard maxTilt={5}>
-                <CompanionCard
-                  companion={comp}
-                  isCompared={compareList.some((c) => c.id === comp.id)}
-                  onCompareClick={handleToggleCompare}
-                />
-              </TiltCard>
-            </motion.div>
+      {/* Horizontal 4-Card Desktop Swipe Slider */}
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <CompanionCardSkeleton key={idx} />
           ))}
-        </AnimatePresence>
-      </div>
+        </div>
+      ) : filteredCompanions.length === 0 ? (
+        <div className="rounded-2xl border-brutal bg-white p-8 text-center shadow-brutal-sm space-y-3">
+          <p className="font-display text-base font-black text-ink">
+            No hosts match this quick filter right now.
+          </p>
+          <button
+            type="button"
+            onClick={() => setActiveFilter('all')}
+            className="inline-flex items-center gap-2 rounded-xl border-brutal-sm bg-lime px-4 py-2 font-display text-xs font-black text-ink shadow-brutal-xs hover:bg-sunny cursor-pointer"
+          >
+            Show All Top Rated
+          </button>
+        </div>
+      ) : (
+        <div
+          ref={scrollRef}
+          className="flex gap-4 sm:gap-5 overflow-x-auto pb-6 pt-2 scrollbar-none snap-x snap-mandatory scroll-smooth -mx-4 px-4 sm:mx-0 sm:px-0"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          <AnimatePresence mode="popLayout">
+            {filteredCompanions.map((comp, idx) => (
+              <motion.div
+                key={comp.id}
+                layout
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.94 }}
+                transition={{ duration: 0.25 }}
+                className="w-[270px] sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)] shrink-0 snap-start"
+              >
+                <TiltCard maxTilt={4}>
+                  <CompanionCard
+                    companion={comp}
+                    priority={idx < 4}
+                    initialBookmarked={savedIds.includes(comp.id)}
+                  />
+                </TiltCard>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
 
-      <CompareModal
-        isOpen={isCompareOpen}
-        onClose={() => setIsCompareOpen(false)}
-        companions={compareList}
-        onRemove={(id) => setCompareList((prev) => prev.filter((c) => c.id !== id))}
-        onClear={() => {
-          setCompareList([]);
-          setIsCompareOpen(false);
-        }}
-      />
+      {showExploreButton && (
+        <div className="flex justify-center pt-1">
+          <Link
+            href="/explore"
+            className="inline-flex items-center gap-2 rounded-2xl border-2 border-ink bg-lime px-6 py-3 font-display text-sm font-black text-ink shadow-brutal hover:bg-sunny transition-all btn-press"
+          >
+            <span>Explore More Profiles</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

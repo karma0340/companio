@@ -1,66 +1,77 @@
-import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { NextRequest, NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+function sanitizeRedirectPath(rawNext: string | null): string {
+  if (!rawNext || !rawNext.startsWith("/") || rawNext.startsWith("//")) {
+    return "/explore";
+  }
+  return rawNext === "/login" ? "/explore" : rawNext;
+}
 
 function getRedirectUri(req: NextRequest): string {
   const envUrl = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL;
-  if (envUrl && !envUrl.includes("localhost")) {
+  if (envUrl && !envUrl.includes("localhost") && !envUrl.includes("127.0.0.1")) {
     return `${envUrl.replace(/\/$/, "")}/api/auth/google/callback`;
   }
-
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "localhost:3000";
-  const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+  const isLocal = host.includes("localhost") || host.startsWith("127.0.0.1");
+  const proto = req.headers.get("x-forwarded-proto") || (isLocal ? "http" : "https");
   return `${proto}://${host}/api/auth/google/callback`;
 }
 
-export async function GET(req: NextRequest) {
-  try {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    if (!clientId) {
-      console.error("[GOOGLE OAUTH ERROR]: Missing GOOGLE_CLIENT_ID in environment variables");
-      return NextResponse.redirect(new URL("/login?error=missing_google_client_id", req.url));
-    }
+export async function GET(request: NextRequest) {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
-    const { searchParams } = new URL(req.url);
-    const intent = searchParams.get("intent") === "host" ? "host" : "member";
-    const nextUrl = searchParams.get("next") || searchParams.get("redirect") || (intent === "host" ? "/onboarding" : "/explore");
-    const referralCode = searchParams.get("ref") || "";
-
-    // Generate cryptographically secure random token for CSRF protection
-    const stateToken = crypto.randomBytes(32).toString("hex");
-    const statePayload = JSON.stringify({
-      token: stateToken,
-      intent,
-      next: nextUrl,
-      ref: referralCode,
-      timestamp: Date.now(),
-    });
-
-    const redirectUri = getRedirectUri(req);
-
-    // Build standard Google OAuth 2.0 authorization URL
-    const googleAuthUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-    googleAuthUrl.searchParams.set("client_id", clientId);
-    googleAuthUrl.searchParams.set("redirect_uri", redirectUri);
-    googleAuthUrl.searchParams.set("response_type", "code");
-    googleAuthUrl.searchParams.set("scope", "openid email profile");
-    googleAuthUrl.searchParams.set("state", stateToken);
-    googleAuthUrl.searchParams.set("access_type", "online");
-    googleAuthUrl.searchParams.set("prompt", "select_account");
-
-    const response = NextResponse.redirect(googleAuthUrl.toString());
-
-    // Store state in an encrypted/HttpOnly secure cookie valid for 10 minutes
-    response.cookies.set("google_oauth_state", statePayload, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 600, // 10 minutes
-    });
-
-    return response;
-  } catch (error: any) {
-    console.error("[GOOGLE OAUTH INIT ERROR]:", error);
-    return NextResponse.redirect(new URL("/login?error=oauth_init_failed", req.url));
+  if (!clientId || !clientSecret) {
+    return NextResponse.redirect(
+      new URL(
+        "/login?oauth_error=Google+Sign-In+is+not+configured+on+this+server",
+        request.nextUrl.origin
+      )
+    );
   }
+
+  const intent = request.nextUrl.searchParams.get("intent") === "host" ? "host" : "member";
+  const nextPath = sanitizeRedirectPath(
+    request.nextUrl.searchParams.get("next") || request.nextUrl.searchParams.get("redirect")
+  );
+  const referralCode = (request.nextUrl.searchParams.get("ref") || "")
+    .trim()
+    .toUpperCase()
+    .slice(0, 16);
+
+  const redirectUri = getRedirectUri(request);
+  const state = crypto.randomBytes(24).toString("hex");
+
+  const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  authUrl.searchParams.set("client_id", clientId);
+  authUrl.searchParams.set("redirect_uri", redirectUri);
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("scope", "openid email profile");
+  authUrl.searchParams.set("state", state);
+  authUrl.searchParams.set("access_type", "online");
+  authUrl.searchParams.set("prompt", "select_account");
+
+  const response = NextResponse.redirect(authUrl.toString());
+  response.cookies.set(
+    "companio_google_state",
+    JSON.stringify({
+      state,
+      intent,
+      next: nextPath,
+      ref: referralCode,
+    }),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 10,
+    }
+  );
+
+  return response;
 }

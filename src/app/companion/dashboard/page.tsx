@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
-import { useAppStore } from '@/lib/store/useAppStore';
+import { useAuth } from '@/context/auth-context';
 import {
   CheckCircle2,
   Clock,
@@ -27,9 +27,12 @@ import {
   X,
   ExternalLink,
   AlertCircle,
+  Upload,
+  Trash2,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/toast';
 import { triggerCelebration } from '@/components/ui/celebration';
+import { processAvatarUploadFile } from '@/lib/image-upload';
 
 interface HostProfileData {
   id: string;
@@ -55,6 +58,20 @@ interface HostProfileData {
   isAvailable: boolean;
   upiId: string | null;
   walletBalance: number;
+  withdrawableBalance?: number;
+  pendingSettlementBalance?: number;
+  nextUnlockAt?: string | null;
+}
+
+interface PendingSettlementItem {
+  transactionId: string;
+  bookingNumber: string;
+  amount: number;
+  creditedAt: string;
+  unlocksAt: string;
+  tPlus2Elapsed: boolean;
+  razorpaySettled: boolean;
+  reason: string;
 }
 
 interface HostBookingItem {
@@ -62,6 +79,7 @@ interface HostBookingItem {
   bookingNumber: string;
   memberName: string;
   activityTitle: string;
+  scheduledDate?: string;
   date: string;
   startTime: string;
   durationHours: number;
@@ -71,6 +89,10 @@ interface HostBookingItem {
   companionFee: number;
   status: string;
   escrowStatus: string;
+  hostScore?: number | null;
+  hostComment?: string | null;
+  memberReviewScore?: number | null;
+  memberReviewComment?: string | null;
   createdAt: string;
 }
 
@@ -79,6 +101,8 @@ interface PayoutItem {
   type: string;
   amount: number;
   utr: string;
+  recipientUpiId?: string;
+  failureReason?: string | null;
   status: string;
   gateway: string;
   dispatchedAt: string;
@@ -102,14 +126,20 @@ export default function CompanionDashboardPage() {
   const router = useRouter();
   const toast = useToast();
   const { isAuthenticated, isLoading: isLoadingAuth, refreshSession, activeRole, switchRole } =
-    useAppStore();
+    useAuth();
 
   const [loading, setLoading] = useState(true);
   const [hasProfile, setHasProfile] = useState(true);
   const [profile, setProfile] = useState<HostProfileData | null>(null);
   const [bookings, setBookings] = useState<HostBookingItem[]>([]);
   const [payouts, setPayouts] = useState<PayoutItem[]>([]);
+  const [upiVerified, setUpiVerified] = useState(false);
+  const [razorpayXConfigured, setRazorpayXConfigured] = useState(false);
   const [walletBalance, setWalletBalance] = useState(0);
+  const [withdrawableBalance, setWithdrawableBalance] = useState(0);
+  const [pendingSettlementBalance, setPendingSettlementBalance] = useState(0);
+  const [nextUnlockAt, setNextUnlockAt] = useState<string | null>(null);
+  const [pendingCredits, setPendingCredits] = useState<PendingSettlementItem[]>([]);
 
   const [isAvailable, setIsAvailable] = useState(true);
   const [togglingAvailability, setTogglingAvailability] = useState(false);
@@ -124,6 +154,11 @@ export default function CompanionDashboardPage() {
   const [payoutUpi, setPayoutUpi] = useState('');
   const [isRequestingPayout, setIsRequestingPayout] = useState(false);
 
+  // Inline Linked UPI Editor State
+  const [isEditingUpi, setIsEditingUpi] = useState(false);
+  const [inlineUpiInput, setInlineUpiInput] = useState('');
+  const [isSavingInlineUpi, setIsSavingInlineUpi] = useState(false);
+
   // Profile Settings Modal State
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [editDisplayName, setEditDisplayName] = useState('');
@@ -134,7 +169,16 @@ export default function CompanionDashboardPage() {
   const [editLanguages, setEditLanguages] = useState('');
   const [editAvailabilitySlots, setEditAvailabilitySlots] = useState<string[]>([]);
   const [editPreferredVenues, setEditPreferredVenues] = useState<string[]>([]);
+  const [editAvatarPreview, setEditAvatarPreview] = useState<string>('');
+  const [editAvatarFileName, setEditAvatarFileName] = useState<string>('');
+  const [isAvatarProcessing, setIsAvatarProcessing] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  // Host -> Member Feedback Modal State
+  const [feedbackBooking, setFeedbackBooking] = useState<HostBookingItem | null>(null);
+  const [feedbackScore, setFeedbackScore] = useState<number>(5);
+  const [feedbackComment, setFeedbackComment] = useState<string>('');
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState<boolean>(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -162,7 +206,11 @@ export default function CompanionDashboardPage() {
       setProfile(p);
       setIsAvailable(p.isAvailable);
       setWalletBalance(p.walletBalance ?? 0);
+      setWithdrawableBalance(p.withdrawableBalance ?? 0);
+      setPendingSettlementBalance(p.pendingSettlementBalance ?? 0);
+      setNextUnlockAt(p.nextUnlockAt ?? null);
       setPayoutUpi(p.upiId || '');
+      setInlineUpiInput(p.upiId || '');
 
       // Seed settings editor
       setEditDisplayName(p.displayName || '');
@@ -173,6 +221,8 @@ export default function CompanionDashboardPage() {
       setEditLanguages((p.spokenLanguages || []).join(', '));
       setEditAvailabilitySlots(p.availabilitySlots || []);
       setEditPreferredVenues(p.preferredVenues || []);
+      setEditAvatarPreview(p.avatarUrl || '');
+      setEditAvatarFileName(p.avatarUrl ? 'current-avatar.jpg' : '');
 
       if (bookingsRes.ok) {
         const bookingsData = await bookingsRes.json();
@@ -182,9 +232,19 @@ export default function CompanionDashboardPage() {
       if (payoutsRes.ok) {
         const payoutsData = await payoutsRes.json();
         setPayouts(Array.isArray(payoutsData.payouts) ? payoutsData.payouts : []);
+        setUpiVerified(Boolean(payoutsData.upiVerified));
+        setRazorpayXConfigured(Boolean(payoutsData.razorpayXConfigured));
         if (typeof payoutsData.walletBalance === 'number') {
           setWalletBalance(payoutsData.walletBalance);
         }
+        if (typeof payoutsData.withdrawableBalance === 'number') {
+          setWithdrawableBalance(payoutsData.withdrawableBalance);
+        }
+        if (typeof payoutsData.pendingSettlementBalance === 'number') {
+          setPendingSettlementBalance(payoutsData.pendingSettlementBalance);
+        }
+        setNextUnlockAt(payoutsData.nextUnlockAt || null);
+        setPendingCredits(Array.isArray(payoutsData.pendingCredits) ? payoutsData.pendingCredits : []);
         if (payoutsData.upiId && !p.upiId) {
           setPayoutUpi(payoutsData.upiId);
           setEditUpiId(payoutsData.upiId);
@@ -208,6 +268,17 @@ export default function CompanionDashboardPage() {
     }
     if (!isLoadingAuth && isAuthenticated) {
       loadDashboard();
+      const poll = setInterval(() => {
+        fetch('/api/companion/bookings', { cache: 'no-store' })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data?.success && Array.isArray(data.bookings)) {
+              setBookings(data.bookings);
+            }
+          })
+          .catch(() => {});
+      }, 15000);
+      return () => clearInterval(poll);
     }
   }, [isLoadingAuth, isAuthenticated, loadDashboard, router]);
 
@@ -298,8 +369,22 @@ export default function CompanionDashboardPage() {
       toast.error('Minimum withdrawal amount is INR 100.');
       return;
     }
-    if (amountNum > walletBalance) {
-      toast.error(`Insufficient balance. Available: INR ${walletBalance.toLocaleString('en-IN')}.`);
+    if (amountNum > withdrawableBalance) {
+      if (pendingSettlementBalance > 0) {
+        const unlockDateLabel = nextUnlockAt
+          ? new Date(nextUnlockAt).toLocaleDateString('en-IN', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              timeZone: 'Asia/Kolkata',
+            })
+          : 'after 2 days';
+        toast.error(
+          `Your INR ${pendingSettlementBalance.toLocaleString('en-IN')} earnings are in Razorpay's T+2 hold. You can withdraw after 2 days (${unlockDateLabel}) once Razorpay releases settlement. Available now: INR ${withdrawableBalance.toLocaleString('en-IN')}.`
+        );
+      } else {
+        toast.error(`Insufficient withdrawable balance. Available: INR ${withdrawableBalance.toLocaleString('en-IN')}.`);
+      }
       return;
     }
     if (!payoutUpi.trim() || !payoutUpi.includes('@')) {
@@ -335,8 +420,8 @@ export default function CompanionDashboardPage() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const rate = Number(editHourlyRate);
-    if (!Number.isFinite(rate) || rate < 199 || rate > 10000) {
-      toast.error('Hourly rate must be between INR 199 and INR 10,000.');
+    if (!Number.isFinite(rate) || rate < 399 || rate > 1299) {
+      toast.error('Hourly rate must be between INR 399 and INR 1,299.');
       return;
     }
     if (editDisplayName.trim().length < 2) {
@@ -347,9 +432,18 @@ export default function CompanionDashboardPage() {
       toast.error('Bio must be at least 20 characters.');
       return;
     }
+    if (!editAvatarPreview) {
+      toast.error('Please upload a profile photo before saving.');
+      return;
+    }
 
     setIsSavingProfile(true);
     try {
+      const avatarChanged =
+        editAvatarPreview &&
+        profile?.avatarUrl !== editAvatarPreview &&
+        (editAvatarPreview.startsWith('data:') || editAvatarPreview.startsWith('http'));
+
       const res = await fetch('/api/companion/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -365,6 +459,7 @@ export default function CompanionDashboardPage() {
             .filter(Boolean),
           availabilitySlots: editAvailabilitySlots,
           preferredVenues: editPreferredVenues,
+          ...(avatarChanged ? { avatarImage: editAvatarPreview } : {}),
         }),
       });
       const data = await res.json();
@@ -390,11 +485,103 @@ export default function CompanionDashboardPage() {
     }
   };
 
-  const pendingRequests = bookings.filter((b) => b.status === 'PENDING_ACCEPTANCE');
-  const activeMeetups = bookings.filter((b) => b.status === 'CONFIRMED' || b.status === 'IN_PROGRESS');
-  const pastMeetups = bookings.filter((b) => b.status === 'COMPLETED' || b.status === 'CANCELLED');
+  const handleDashboardAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsAvatarProcessing(true);
+    try {
+      const processed = await processAvatarUploadFile(file, 800, 0.85);
+      setEditAvatarPreview(processed.dataUrl);
+      setEditAvatarFileName(processed.fileName);
+      toast.success('Photo ready. Click Save Changes to update your public card.');
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Could not load image file.');
+    } finally {
+      setIsAvatarProcessing(false);
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleSaveInlineUpi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = inlineUpiInput.trim();
+    if (!/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z0-9]{2,64}$/.test(cleaned)) {
+      toast.error('Please enter a valid UPI ID (e.g. yourname@okaxis or mobile@ybl).');
+      return;
+    }
+
+    setIsSavingInlineUpi(true);
+    try {
+      const res = await fetch('/api/companion/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ upiId: cleaned }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        toast.error(data.error || 'Could not update UPI ID.');
+        return;
+      }
+
+      const savedUpi = data.profile?.upiId || cleaned;
+      setProfile((prev) => (prev ? { ...prev, upiId: savedUpi } : prev));
+      setPayoutUpi(savedUpi);
+      setEditUpiId(savedUpi);
+      setInlineUpiInput(savedUpi);
+      setUpiVerified(false);
+      setIsEditingUpi(false);
+      toast.success(`Payout UPI updated to ${savedUpi}`);
+      await refreshSession();
+    } catch {
+      toast.error('Network error while saving UPI ID.');
+    } finally {
+      setIsSavingInlineUpi(false);
+    }
+  };
+
+  const handleSubmitMemberFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!feedbackBooking) return;
+    if (feedbackComment.trim().length < 5) {
+      toast.error('Please write short feedback about the member (at least 5 characters).');
+      return;
+    }
+    setIsSubmittingFeedback(true);
+    try {
+      const res = await fetch(`/api/session/${feedbackBooking.id}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          score: feedbackScore,
+          rating: feedbackScore,
+          comment: feedbackComment.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        toast.error(data.error || 'Could not save member feedback.');
+        return;
+      }
+      toast.success('Member feedback saved.');
+      setFeedbackBooking(null);
+      setFeedbackComment('');
+      await loadDashboard();
+    } catch {
+      toast.error('Network error while saving feedback.');
+    } finally {
+      setIsSubmittingFeedback(false);
+    }
+  };
+
+  const pendingRequests = bookings.filter((b) => b.status.toUpperCase() === 'PENDING_ACCEPTANCE');
+  const activeMeetups = bookings.filter(
+    (b) => b.status.toUpperCase() === 'CONFIRMED' || b.status.toUpperCase() === 'IN_PROGRESS'
+  );
+  const pastMeetups = bookings.filter(
+    (b) => b.status.toUpperCase() === 'COMPLETED' || b.status.toUpperCase() === 'CANCELLED'
+  );
   const totalEarned = pastMeetups
-    .filter((b) => b.status === 'COMPLETED')
+    .filter((b) => b.status.toUpperCase() === 'COMPLETED')
     .reduce((sum, b) => sum + b.companionFee, 0);
 
   if (loading || isLoadingAuth) {
@@ -552,24 +739,38 @@ export default function CompanionDashboardPage() {
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="rounded-2xl border-brutal bg-white p-5 shadow-brutal-sm flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-ink/60">
-              <span>Wallet Balance</span>
+              <span>Withdrawable Cash</span>
               <Wallet className="h-4 w-4 text-emerald-700" />
             </div>
             <div className="mt-3 flex items-baseline justify-between gap-2">
               <p className="font-display text-2xl sm:text-3xl font-black text-ink">
-                INR {walletBalance.toLocaleString('en-IN')}
+                INR {withdrawableBalance.toLocaleString('en-IN')}
               </p>
               <button
                 type="button"
                 onClick={() => setShowPayoutModal(true)}
-                className="rounded-lg border-brutal-thin bg-lime px-3 py-1 text-xs font-black text-ink hover:bg-lime/80 transition-colors"
+                className="rounded-lg border-brutal-thin bg-lime px-3 py-1 text-xs font-black text-ink hover:bg-lime/80 transition-colors cursor-pointer"
               >
                 Cash Out UPI
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] font-semibold text-ink/60">
-              Total Earned: INR {totalEarned.toLocaleString('en-IN')}
-            </p>
+            <div className="mt-1.5 space-y-0.5 text-[11px] font-semibold text-ink/65">
+              {pendingSettlementBalance > 0 && (
+                <p className="text-amber-800 font-bold">
+                  In 2-Day (T+2) Hold: INR {pendingSettlementBalance.toLocaleString('en-IN')}
+                  {nextUnlockAt
+                    ? ` (unlocks ${new Date(nextUnlockAt).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        timeZone: 'Asia/Kolkata',
+                      })} via Razorpay)`
+                    : ' (after Razorpay releases)'}
+                </p>
+              )}
+              <p>
+                Total Released: INR {totalEarned.toLocaleString('en-IN')}
+              </p>
+            </div>
           </div>
 
           <div className="rounded-2xl border-brutal bg-white p-5 shadow-brutal-sm">
@@ -651,9 +852,12 @@ export default function CompanionDashboardPage() {
                             {req.activityTitle} with {req.memberName}
                           </h3>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right space-y-1">
                           <span className="inline-block rounded-lg border-brutal-thin bg-lime px-2.5 py-1 text-xs font-black text-ink">
                             Your 70% Payout: INR {req.companionFee}
+                          </span>
+                          <span className="block text-[10px] font-bold text-ink/60">
+                            Gross INR {req.totalAmount} · 30% Platform INR {Math.max(0, Math.round((req.totalAmount - req.companionFee) * 100) / 100)}
                           </span>
                         </div>
                       </div>
@@ -662,10 +866,11 @@ export default function CompanionDashboardPage() {
                         <div className="flex items-center gap-1.5">
                           <Calendar className="h-3.5 w-3.5 text-ink" />
                           <span>
-                            {new Date(req.date).toLocaleDateString('en-IN', {
+                            {new Date(req.scheduledDate || req.date).toLocaleDateString('en-IN', {
                               day: 'numeric',
                               month: 'short',
                               year: 'numeric',
+                              timeZone: 'Asia/Kolkata',
                             })}{' '}
                             at {req.startTime} ({req.durationHours}h)
                           </span>
@@ -722,7 +927,7 @@ export default function CompanionDashboardPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className="inline-flex items-center gap-1 rounded-md border-brutal-thin bg-sunny px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-ink">
-                            {item.status === 'IN_PROGRESS' ? 'Session Live' : 'Confirmed — Meet in Person'}
+                            {item.status.toUpperCase() === 'IN_PROGRESS' ? 'Session Live' : 'Confirmed — Meet in Person'}
                           </span>
                           <h3 className="mt-1 font-display text-base sm:text-lg font-black text-ink">
                             {item.activityTitle} with {item.memberName}
@@ -735,11 +940,12 @@ export default function CompanionDashboardPage() {
 
                       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-ink/75">
                         <span>
-                          {new Date(item.date).toLocaleDateString('en-IN', {
+                          {new Date(item.scheduledDate || item.date).toLocaleDateString('en-IN', {
                             day: 'numeric',
                             month: 'short',
+                            timeZone: 'Asia/Kolkata',
                           })}{' '}
-                          • {item.startTime} ({item.durationHours}h)
+                          · {item.startTime} ({item.durationHours}h)
                         </span>
                         <span>Public Venue: {item.venueName}</span>
                       </div>
@@ -816,18 +1022,144 @@ export default function CompanionDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowPayoutModal(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border-brutal-thin bg-lime px-3 py-1.5 text-xs font-black text-ink hover:bg-lime/80"
+                  className="inline-flex items-center gap-1 rounded-lg border-brutal-thin bg-lime px-3 py-1.5 text-xs font-black text-ink hover:bg-lime/80 cursor-pointer"
                 >
                   Withdraw
                 </button>
               </div>
 
-              <div className="rounded-2xl border-brutal-thin bg-cream p-3.5 text-xs font-semibold text-ink/75 flex items-center justify-between gap-2">
-                <span>Linked UPI ID:</span>
-                <span className="font-mono font-black text-ink">
-                  {profile.upiId || 'Not configured yet'}
-                </span>
-              </div>
+              {isEditingUpi ? (
+                <form
+                  onSubmit={handleSaveInlineUpi}
+                  className="rounded-2xl border-brutal-thin bg-cream p-3.5 space-y-2.5"
+                >
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-ink">
+                    Edit Withdrawal UPI ID
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={inlineUpiInput}
+                      onChange={(e) => setInlineUpiInput(e.target.value.trim())}
+                      placeholder="e.g. yourname@okaxis, 9876543210@ybl"
+                      className="flex-1 rounded-xl border-2 border-ink bg-white px-3 py-2 text-xs font-mono font-bold text-ink focus:outline-none"
+                      required
+                    />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="submit"
+                        disabled={isSavingInlineUpi}
+                        className="rounded-xl border-2 border-ink bg-lime px-3.5 py-2 text-xs font-black text-ink hover:bg-sunny disabled:opacity-50 cursor-pointer"
+                      >
+                        {isSavingInlineUpi ? 'Saving...' : 'Save UPI'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInlineUpiInput(profile.upiId || '');
+                          setIsEditingUpi(false);
+                        }}
+                        className="rounded-xl border-2 border-ink bg-white px-3 py-2 text-xs font-black text-ink hover:bg-paper cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              ) : (
+                <div className="rounded-2xl border-brutal-thin bg-cream p-3.5 text-xs font-semibold text-ink/75 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span>Linked UPI ID:</span>
+                    {upiVerified && (
+                      <span className="ml-2 inline-block rounded border border-emerald-400 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-black uppercase text-emerald-700">
+                        Verified
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-black text-ink">
+                      {profile.upiId || 'Not configured yet'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInlineUpiInput(profile.upiId || '');
+                        setIsEditingUpi(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-ink bg-white px-2 py-1 text-[11px] font-black text-ink hover:bg-sunny transition cursor-pointer"
+                    >
+                      <Edit3 className="h-3 w-3" />
+                      <span>{profile.upiId ? 'Edit UPI' : 'Add UPI'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!profile.upiId && !isEditingUpi && (
+                <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-amber-900">
+                    Add your UPI ID to receive your 70% meetup payouts automatically.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInlineUpiInput('');
+                      setIsEditingUpi(true);
+                    }}
+                    className="shrink-0 rounded-lg border border-ink bg-sunny px-2.5 py-1 text-[11px] font-black text-ink hover:bg-lime cursor-pointer"
+                  >
+                    Add UPI
+                  </button>
+                </div>
+              )}
+
+              {pendingCredits.length > 0 && (
+                <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-black text-amber-950 uppercase tracking-wider text-[11px]">
+                      In Razorpay 2-Day (T+2) Clearing
+                    </span>
+                    <span className="font-mono font-black text-amber-950">
+                      INR {pendingSettlementBalance.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-amber-900">
+                    Meetup earnings become withdrawable 2 days (48h) after meetup completion once Razorpay releases settlement funds.
+                  </p>
+                  <div className="space-y-1.5 pt-1">
+                    {pendingCredits.slice(0, 3).map((pc) => (
+                      <div
+                        key={pc.transactionId}
+                        className="flex items-center justify-between rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="min-w-0 pr-2">
+                          <span className="font-black text-ink">#{pc.bookingNumber}</span>
+                          <span className="block text-[10px] font-semibold text-ink/65 truncate">
+                            Unlocks{' '}
+                            {new Date(pc.unlocksAt).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              timeZone: 'Asia/Kolkata',
+                            })}{' '}
+                            • {pc.razorpaySettled ? 'Razorpay Settled' : 'Pending Razorpay Release'}
+                          </span>
+                        </div>
+                        <span className="font-mono font-black text-ink shrink-0">
+                          INR {pc.amount.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-[11px] font-semibold text-ink/65">
+                {razorpayXConfigured
+                  ? '70% meetup earnings unlock 2 days after completion once Razorpay releases settlement, then transfer to your UPI via RazorpayX.'
+                  : '70% meetup earnings unlock for withdrawal 2 days (T+2) after meetup completion once Razorpay releases the funds.'}
+              </p>
 
               {payouts.length === 0 ? (
                 <p className="text-xs font-semibold text-ink/55 py-2">
@@ -835,32 +1167,50 @@ export default function CompanionDashboardPage() {
                 </p>
               ) : (
                 <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                  {payouts.map((tx) => (
-                    <div
-                      key={tx.id}
-                      className="rounded-xl border-brutal-thin bg-cream/60 p-3 flex items-center justify-between gap-2"
-                    >
-                      <div>
-                        <p className="text-xs font-black text-ink">
-                          {tx.type === 'HOST_PAYOUT' ? 'Meetup Payout (70%)' : 'UPI Cashout'}
-                        </p>
-                        <p className="text-[11px] font-semibold text-ink/60">
-                          {new Date(tx.dispatchedAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                          })}{' '}
-                          • {tx.utr}
-                        </p>
-                      </div>
-                      <span
-                        className={`font-display text-sm font-black ${
-                          tx.type === 'HOST_PAYOUT' ? 'text-emerald-700' : 'text-ink'
-                        }`}
+                  {payouts.map((tx) => {
+                    const st = String(tx.status || 'SUCCESS').toUpperCase();
+                    const badgeClass =
+                      st === 'SUCCESS'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                        : st === 'PENDING'
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : 'bg-rose-50 text-rose-700 border-rose-300';
+                    return (
+                      <div
+                        key={tx.id}
+                        className="rounded-xl border-brutal-thin bg-cream/60 p-3 flex items-center justify-between gap-2"
                       >
-                        {tx.type === 'HOST_PAYOUT' ? '+' : '-'}INR {tx.amount}
-                      </span>
-                    </div>
-                  ))}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs font-black text-ink">
+                              {tx.type === 'HOST_PAYOUT' ? 'Meetup Payout (70%)' : 'UPI Cashout'}
+                            </p>
+                            <span className={`rounded border px-1.5 py-0.5 text-[9px] font-black uppercase ${badgeClass}`}>
+                              {st}
+                            </span>
+                          </div>
+                          <p className="text-[11px] font-semibold text-ink/60 truncate">
+                            {new Date(tx.dispatchedAt).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                            })}{' '}
+                            • {tx.utr}
+                            {tx.recipientUpiId && tx.type === 'WALLET_CASHOUT' ? ` • ${tx.recipientUpiId}` : ''}
+                          </p>
+                          {tx.failureReason && (
+                            <p className="text-[10px] font-bold text-rose-700 mt-0.5">{tx.failureReason}</p>
+                          )}
+                        </div>
+                        <span
+                          className={`font-display text-sm font-black shrink-0 ${
+                            tx.type === 'HOST_PAYOUT' ? 'text-emerald-700' : 'text-ink'
+                          }`}
+                        >
+                          {tx.type === 'HOST_PAYOUT' ? '+' : '-'}INR {tx.amount}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -869,23 +1219,60 @@ export default function CompanionDashboardPage() {
             {pastMeetups.length > 0 && (
               <div className="rounded-3xl border-brutal bg-white p-5 sm:p-6 shadow-brutal space-y-3">
                 <h2 className="font-display text-lg font-black text-ink">Recent Completed Meetups</h2>
-                <div className="space-y-2">
-                  {pastMeetups.slice(0, 5).map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border-brutal-thin bg-cream/60 p-3 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div>
-                        <p className="font-black text-ink">
-                          {item.activityTitle} ({item.memberName})
-                        </p>
-                        <p className="font-semibold text-ink/60">
-                          {item.status} • {item.durationHours}h
-                        </p>
+                <div className="space-y-2.5">
+                  {pastMeetups.slice(0, 6).map((item) => {
+                    const isCompleted = item.status.toUpperCase() === 'COMPLETED';
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border-brutal-thin bg-cream/60 p-3 space-y-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="font-black text-ink">
+                              {item.activityTitle} ({item.memberName})
+                            </p>
+                            <p className="font-semibold text-ink/60">
+                              {item.status.toUpperCase()} · {item.durationHours}h
+                            </p>
+                          </div>
+                          <span className="font-black text-emerald-700">
+                            {isCompleted ? `INR ${item.companionFee}` : 'Refunded'}
+                          </span>
+                        </div>
+                        {item.memberReviewScore && (
+                          <p className="rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink">
+                            Member Review: {item.memberReviewScore}/5
+                            {item.memberReviewComment ? ` — "${item.memberReviewComment}"` : ''}
+                          </p>
+                        )}
+                        {isCompleted && (
+                          <div className="flex items-center justify-between gap-2">
+                            {item.hostScore ? (
+                              <span className="text-[11px] font-bold text-emerald-700">
+                                Your Feedback: {item.hostScore}/5 stars
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-ink/60">
+                                Share member feedback
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFeedbackBooking(item);
+                                setFeedbackScore(item.hostScore || 5);
+                                setFeedbackComment(item.hostComment || '');
+                              }}
+                              className="rounded-lg border-brutal-thin bg-sunny px-2.5 py-1 text-[11px] font-black text-ink hover:bg-lime transition cursor-pointer"
+                            >
+                              {item.hostScore ? 'Edit Feedback' : 'Rate Member'}
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <span className="font-black text-emerald-700">INR {item.companionFee}</span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -911,25 +1298,59 @@ export default function CompanionDashboardPage() {
               </button>
             </div>
 
-            <div className="rounded-2xl border-brutal-thin bg-lime/30 p-3.5 flex items-center justify-between">
-              <span className="text-xs font-bold text-ink/80">Withdrawable Balance</span>
-              <span className="font-display text-lg font-black text-ink">
-                INR {walletBalance.toLocaleString('en-IN')}
-              </span>
+            <div className="space-y-2">
+              <div className="rounded-2xl border-brutal-thin bg-lime/30 p-3.5 flex items-center justify-between">
+                <span className="text-xs font-bold text-ink/80">Withdrawable Now (Released)</span>
+                <span className="font-display text-lg font-black text-ink">
+                  INR {withdrawableBalance.toLocaleString('en-IN')}
+                </span>
+              </div>
+              {pendingSettlementBalance > 0 && (
+                <div className="rounded-2xl border border-amber-400 bg-amber-50 p-3 text-xs space-y-1">
+                  <div className="flex items-center justify-between font-black text-amber-950">
+                    <span>In 2-Day (T+2) Razorpay Hold</span>
+                    <span>INR {pendingSettlementBalance.toLocaleString('en-IN')}</span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-amber-900">
+                    You can withdraw meetup earnings 2 days after completion once Razorpay releases settlement
+                    {nextUnlockAt
+                      ? ` (next unlock: ${new Date(nextUnlockAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          timeZone: 'Asia/Kolkata',
+                        })})`
+                      : ''}.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase tracking-wider text-ink/70 mb-1.5">
-                Withdrawal Amount (INR)
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-black uppercase tracking-wider text-ink/70">
+                  Withdrawal Amount (INR)
+                </label>
+                {withdrawableBalance >= 100 && (
+                  <button
+                    type="button"
+                    onClick={() => setPayoutAmount(withdrawableBalance.toFixed(2))}
+                    className="text-[11px] font-black uppercase text-ink underline hover:text-ink/70 cursor-pointer"
+                  >
+                    Use Max (INR {withdrawableBalance.toFixed(2)})
+                  </button>
+                )}
+              </div>
               <input
                 type="number"
+                step="0.01"
                 min={100}
-                max={walletBalance}
+                max={withdrawableBalance}
+                disabled={withdrawableBalance < 100}
                 value={payoutAmount}
                 onChange={(e) => setPayoutAmount(e.target.value)}
-                placeholder="Minimum 100"
-                className="w-full rounded-xl border-brutal bg-cream px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none"
+                placeholder={withdrawableBalance < 100 ? 'Locked until T+2 settlement' : 'Minimum 100'}
+                className="w-full rounded-xl border-brutal bg-cream px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none disabled:opacity-60"
                 required
               />
             </div>
@@ -950,15 +1371,21 @@ export default function CompanionDashboardPage() {
 
             <div className="flex items-start gap-2 rounded-xl border-brutal-thin bg-cream p-3 text-[11px] font-semibold text-ink/70">
               <AlertCircle className="h-4 w-4 text-ink shrink-0 mt-0.5" />
-              <span>Funds are transferred to your UPI handle within 24 business hours.</span>
+              <span>
+                Only meetup earnings where the meetup was accepted, completed, cleared the 2-day (T+2) hold, and released by Razorpay are withdrawable.
+              </span>
             </div>
 
             <button
               type="submit"
-              disabled={isRequestingPayout}
-              className="w-full rounded-xl border-brutal bg-ink py-3 font-display text-sm font-black text-white shadow-brutal-sm hover:bg-ink/90 disabled:opacity-50"
+              disabled={isRequestingPayout || withdrawableBalance < 100}
+              className="w-full rounded-xl border-brutal bg-ink py-3 font-display text-sm font-black text-white shadow-brutal-sm hover:bg-ink/90 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
-              {isRequestingPayout ? 'Processing Payout...' : 'Confirm UPI Withdrawal'}
+              {isRequestingPayout
+                ? 'Processing Payout...'
+                : withdrawableBalance < 100
+                ? 'Available After 2-Day T+2 & Razorpay Release'
+                : 'Confirm UPI Withdrawal'}
             </button>
           </form>
         </div>
@@ -979,10 +1406,86 @@ export default function CompanionDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
-                className="rounded-lg border-brutal-thin p-1.5 hover:bg-cream"
+                className="rounded-lg border-brutal-thin p-1.5 hover:bg-cream cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
+            </div>
+
+            {/* Host Profile Photo Replace / Delete */}
+            <div>
+              <label className="block text-xs font-black uppercase tracking-wider text-ink/70 mb-1.5">
+                Profile Avatar Photo
+              </label>
+              {editAvatarPreview ? (
+                <div className="rounded-2xl border-brutal bg-cream p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={editAvatarPreview}
+                      alt="Host Avatar Preview"
+                      className="h-12 w-12 rounded-full border-2 border-ink object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-ink truncate max-w-[160px]">
+                        {isAvatarProcessing ? 'Processing...' : editAvatarFileName || 'current-avatar.jpg'}
+                      </p>
+                      <p className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                        <Check className="h-3 w-3" /> Ready
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <label
+                      htmlFor="host-dashboard-avatar-input"
+                      className="inline-flex items-center justify-center rounded-lg border-2 border-ink bg-white px-2.5 py-1 text-[10px] font-black uppercase text-ink hover:bg-sunny cursor-pointer select-none"
+                    >
+                      {isAvatarProcessing ? 'Wait...' : 'Replace'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditAvatarPreview('');
+                        setEditAvatarFileName('');
+                      }}
+                      aria-label="Remove profile photo"
+                      className="inline-flex items-center justify-center rounded-lg border border-rose-300 bg-white p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      title="Remove photo"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="host-dashboard-avatar-input"
+                    className="w-full flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink bg-cream p-3.5 text-xs font-black text-ink hover:bg-sunny/30 cursor-pointer select-none"
+                  >
+                    <Upload className="h-4 w-4" />
+                    <span>{isAvatarProcessing ? 'Processing photo...' : 'Upload New Profile Photo'}</span>
+                  </label>
+                  {profile?.avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditAvatarPreview(profile.avatarUrl || '');
+                        setEditAvatarFileName('current-avatar.jpg');
+                      }}
+                      className="text-[11px] font-black text-ink underline hover:text-ink/70 cursor-pointer"
+                    >
+                      Restore saved photo
+                    </button>
+                  )}
+                </div>
+              )}
+              <input
+                id="host-dashboard-avatar-input"
+                type="file"
+                accept="image/*"
+                onChange={handleDashboardAvatarFile}
+                className="sr-only"
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1005,8 +1508,8 @@ export default function CompanionDashboardPage() {
                 </label>
                 <input
                   type="number"
-                  min={199}
-                  max={10000}
+                  min={399}
+                  max={1299}
                   value={editHourlyRate}
                   onChange={(e) => setEditHourlyRate(e.target.value)}
                   className="w-full rounded-xl border-brutal bg-cream px-3 py-2 text-sm font-bold text-ink"
@@ -1135,6 +1638,78 @@ export default function CompanionDashboardPage() {
                 className="rounded-xl border-brutal bg-lime px-5 py-2.5 font-display text-xs font-black text-ink shadow-brutal-sm"
               >
                 {isSavingProfile ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Host -> Member Feedback Modal */}
+      {feedbackBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 backdrop-blur-xs p-4">
+          <form
+            onSubmit={handleSubmitMemberFeedback}
+            className="w-full max-w-md rounded-3xl border-brutal bg-white p-6 shadow-brutal space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-xl font-black text-ink">
+                Rate Meetup with {feedbackBooking.memberName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFeedbackBooking(null)}
+                className="rounded-lg border-brutal-thin p-1.5 hover:bg-cream cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-xs font-semibold text-ink/70">
+              {feedbackBooking.activityTitle} · {feedbackBooking.venueName}
+            </p>
+
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setFeedbackScore(star)}
+                  className={`p-2 rounded-xl border-brutal-thin cursor-pointer ${
+                    feedbackScore >= star ? 'bg-sunny' : 'bg-cream'
+                  }`}
+                >
+                  <Star
+                    className={`h-5 w-5 ${
+                      feedbackScore >= star ? 'fill-ink text-ink' : 'text-ink/40'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              rows={3}
+              required
+              value={feedbackComment}
+              onChange={(e) => setFeedbackComment(e.target.value)}
+              placeholder="Was the member punctual, respectful, and strictly platonic?"
+              className="w-full rounded-xl border-brutal bg-cream p-3 text-xs font-bold text-ink focus:outline-none"
+            />
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setFeedbackBooking(null)}
+                className="w-1/2 rounded-xl border-brutal bg-white py-2.5 text-xs font-black text-ink cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingFeedback}
+                className="w-1/2 rounded-xl border-brutal bg-ink py-2.5 text-xs font-black text-white shadow-brutal-sm disabled:opacity-50 cursor-pointer"
+              >
+                {isSubmittingFeedback ? 'Saving...' : 'Submit Feedback'}
               </button>
             </div>
           </form>

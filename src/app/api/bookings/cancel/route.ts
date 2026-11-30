@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { refundEscrowPaymentIfNeeded } from "@/lib/bookings";
 
 export async function POST(req: NextRequest) {
   try {
@@ -58,9 +59,23 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    const refundRes = await refundEscrowPaymentIfNeeded({
+      bookingId: booking.id,
+      memberId: booking.memberId,
+      totalAmount: Number(booking.totalAmount),
+      bookingNumber: booking.bookingNumber,
+      razorpayPaymentId: booking.razorpayPaymentId,
+      reason: "Meetup cancelled by member",
+      refundPercent: 0.75,
+    });
+
     return NextResponse.json({
       success: true,
-      message: `Meetup #${booking.bookingNumber} has been cancelled successfully. 100% full refund of ₹${Number(booking.totalAmount).toLocaleString("en-IN")} has been processed.`,
+      refundAmount: refundRes.refundAmount,
+      deductionAmount: refundRes.deductionAmount,
+      refundPercent: 75,
+      deductionPercent: 25,
+      message: `Meetup #${booking.bookingNumber} cancelled. 75% refund (₹${refundRes.refundAmount.toLocaleString("en-IN")}) processed after 25% cancellation fee (₹${refundRes.deductionAmount.toLocaleString("en-IN")}).`,
       bookingId: booking.id,
     });
   } catch (error) {

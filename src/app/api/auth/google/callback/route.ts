@@ -1,79 +1,73 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { signUserToken } from "@/lib/auth";
-import { getSessionCookieName, setSessionCookie } from "@/lib/session";
-import { generateReferralCode, ensureUserWallet } from "@/lib/wallet";
-import { CoinTransactionType, UserRole } from "@prisma/client";
+import { signUserToken, UserTokenPayload } from "@/lib/auth";
+import { getSessionCookieName } from "@/lib/session";
+import { ensureUserWallet, generateReferralCode } from "@/lib/wallet";
+
+export const dynamic = "force-dynamic";
+
+interface GoogleStateCookie {
+  state: string;
+  intent?: "member" | "host";
+  next?: string;
+  ref?: string;
+}
 
 function getRedirectUri(req: NextRequest): string {
   const envUrl = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL;
-  if (envUrl && !envUrl.includes("localhost")) {
+  if (envUrl && !envUrl.includes("localhost") && !envUrl.includes("127.0.0.1")) {
     return `${envUrl.replace(/\/$/, "")}/api/auth/google/callback`;
   }
-
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "localhost:3000";
-  const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+  const isLocal = host.includes("localhost") || host.startsWith("127.0.0.1");
+  const proto = req.headers.get("x-forwarded-proto") || (isLocal ? "http" : "https");
   return `${proto}://${host}/api/auth/google/callback`;
 }
 
-export async function GET(req: NextRequest) {
-  const cookieName = getSessionCookieName();
+function redirectWithError(origin: string, message: string) {
+  const url = new URL("/login", origin);
+  url.searchParams.set("oauth_error", message);
+  const res = NextResponse.redirect(url.toString());
+  res.cookies.delete("companio_google_state");
+  return res;
+}
+
+export async function GET(request: NextRequest) {
+  const origin = request.nextUrl.origin;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+
+  if (!clientId || !clientSecret) {
+    return redirectWithError(origin, "Google Sign-In is not configured on this server.");
+  }
+
+  const oauthError = request.nextUrl.searchParams.get("error");
+  if (oauthError) {
+    return redirectWithError(origin, "Google sign-in was cancelled.");
+  }
+
+  const code = request.nextUrl.searchParams.get("code");
+  const returnedState = request.nextUrl.searchParams.get("state");
+  const rawStateCookie = request.cookies.get("companio_google_state")?.value;
+
+  if (!code || !returnedState || !rawStateCookie) {
+    return redirectWithError(origin, "Google sign-in session expired. Please try again.");
+  }
+
+  let parsedState: GoogleStateCookie;
+  try {
+    parsedState = JSON.parse(rawStateCookie) as GoogleStateCookie;
+  } catch {
+    return redirectWithError(origin, "Invalid sign-in state. Please try again.");
+  }
+
+  if (!parsedState?.state || parsedState.state !== returnedState) {
+    return redirectWithError(origin, "Security state mismatch. Please retry Google sign-in.");
+  }
 
   try {
-    const { searchParams } = new URL(req.url);
-    const code = searchParams.get("code");
-    const state = searchParams.get("state");
-    const errorParam = searchParams.get("error");
-
-    // 1. Handle user cancellation or OAuth provider error
-    if (errorParam) {
-      console.warn("[GOOGLE OAUTH CALLBACK]: Provider returned error:", errorParam);
-      return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(errorParam)}`, req.url));
-    }
-
-    if (!code || !state) {
-      console.error("[GOOGLE OAUTH CALLBACK]: Missing code or state");
-      return NextResponse.redirect(new URL("/login?error=invalid_oauth_response", req.url));
-    }
-
-    // 2. Validate state against secure HttpOnly cookie for CSRF defense
-    const stateCookie = req.cookies.get("google_oauth_state")?.value;
-    if (!stateCookie) {
-      console.error("[GOOGLE OAUTH CALLBACK]: State cookie missing or expired");
-      return NextResponse.redirect(new URL("/login?error=state_cookie_missing", req.url));
-    }
-
-    let stateData: { token: string; intent?: string; next?: string; ref?: string; timestamp?: number };
-    try {
-      stateData = JSON.parse(stateCookie);
-    } catch {
-      console.error("[GOOGLE OAUTH CALLBACK]: Failed to parse state cookie");
-      return NextResponse.redirect(new URL("/login?error=invalid_state_format", req.url));
-    }
-
-    if (stateData.token !== state) {
-      console.error("[GOOGLE OAUTH CALLBACK]: CSRF state mismatch detected");
-      return NextResponse.redirect(new URL("/login?error=csrf_state_mismatch", req.url));
-    }
-
-    // Check state expiry (10 minutes)
-    if (stateData.timestamp && Date.now() - stateData.timestamp > 10 * 60 * 1000) {
-      console.error("[GOOGLE OAUTH CALLBACK]: State expired");
-      return NextResponse.redirect(new URL("/login?error=state_expired", req.url));
-    }
-
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-
-    if (!clientId || !clientSecret) {
-      console.error("[GOOGLE OAUTH CALLBACK]: Google OAuth credentials missing in .env");
-      return NextResponse.redirect(new URL("/login?error=server_auth_misconfigured", req.url));
-    }
-
-    const redirectUri = getRedirectUri(req);
-
-    // 3. Exchange authorization code for Google access token
-    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+    const redirectUri = getRedirectUri(request);
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -85,44 +79,34 @@ export async function GET(req: NextRequest) {
       }),
     });
 
-    if (!tokenResponse.ok) {
-      const errBody = await tokenResponse.text();
-      console.error("[GOOGLE OAUTH CALLBACK]: Token exchange failed:", errBody);
-      return NextResponse.redirect(new URL("/login?error=token_exchange_failed", req.url));
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !tokenData?.access_token) {
+      console.error("[GOOGLE OAUTH TOKEN ERROR]:", tokenData);
+      return redirectWithError(
+        origin,
+        tokenData?.error_description || "Failed to authenticate with Google."
+      );
     }
 
-    const tokenData = await tokenResponse.json();
-    const accessToken = tokenData.access_token;
-
-    // 4. Fetch Google User Profile
-    const userInfoResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-      headers: { Authorization: `Bearer ${accessToken}` },
+    const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+      },
     });
 
-    if (!userInfoResponse.ok) {
-      console.error("[GOOGLE OAUTH CALLBACK]: Userinfo fetch failed");
-      return NextResponse.redirect(new URL("/login?error=userinfo_fetch_failed", req.url));
+    const profile = await userInfoRes.json().catch(() => ({}));
+    const googleId = String(profile?.sub || "").trim();
+    const email = String(profile?.email || "").trim().toLowerCase();
+    const googleName = String(profile?.name || "").trim();
+    const picture = String(profile?.picture || "").trim() || null;
+
+    if (!googleId || !email) {
+      return redirectWithError(origin, "Google did not return a verified email account.");
     }
 
-    const userInfo: {
-      sub: string;
-      email: string;
-      email_verified?: boolean;
-      name?: string;
-      picture?: string;
-    } = await userInfoResponse.json();
-
-    if (!userInfo.sub || !userInfo.email) {
-      console.error("[GOOGLE OAUTH CALLBACK]: Incomplete user profile from Google");
-      return NextResponse.redirect(new URL("/login?error=incomplete_google_profile", req.url));
-    }
-
-    const emailNormalized = userInfo.email.toLowerCase().trim();
-
-    // 5. Database lookup: Match by Google ID or existing Email
     let dbUser = await prisma.user.findFirst({
       where: {
-        OR: [{ googleId: userInfo.sub }, { email: emailNormalized }],
+        OR: [{ googleId }, { email }],
       },
       include: {
         companion: {
@@ -137,72 +121,51 @@ export async function GET(req: NextRequest) {
     });
 
     if (dbUser) {
-      // Existing user: Link Google ID if not already set, update avatar or name if missing
-      const updateData: any = {};
-      if (!dbUser.googleId) updateData.googleId = userInfo.sub;
-      if (!dbUser.avatarUrl && userInfo.picture) updateData.avatarUrl = userInfo.picture;
-      if (!dbUser.name && userInfo.name) updateData.name = userInfo.name;
-      if (!dbUser.emailVerified && userInfo.email_verified) updateData.emailVerified = true;
-
-      if (Object.keys(updateData).length > 0) {
-        dbUser = await prisma.user.update({
-          where: { id: dbUser.id },
-          data: updateData,
-          include: {
-            companion: {
-              include: { city: true },
-            },
-            passes: {
-              where: { status: "ACTIVE" },
-              orderBy: { createdAt: "desc" },
-              take: 1,
-            },
+      dbUser = await prisma.user.update({
+        where: { id: dbUser.id },
+        data: {
+          googleId: dbUser.googleId || googleId,
+          email: dbUser.email || email,
+          emailVerified: true,
+          ...((!dbUser.name || dbUser.name === "Member") && googleName ? { name: googleName } : {}),
+          ...(!dbUser.avatarUrl && picture ? { avatarUrl: picture } : {}),
+        },
+        include: {
+          companion: {
+            include: { city: true },
           },
-        });
-      }
-
-      await ensureUserWallet(dbUser.id);
+          passes: {
+            where: { status: "ACTIVE" },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+      });
     } else {
-      // New User: Check referral code if provided
-      let referredByUser = null;
-      if (stateData.ref) {
-        referredByUser = await prisma.user.findUnique({
-          where: { referralCode: stateData.ref.trim().toUpperCase() },
+      let referredById: string | null = null;
+      if (parsedState.ref) {
+        const referrer = await prisma.user.findUnique({
+          where: { referralCode: parsedState.ref },
           select: { id: true },
         });
+        referredById = referrer?.id || null;
       }
-
-      let newReferralCode = generateReferralCode();
-      let codeCollision = await prisma.user.findUnique({ where: { referralCode: newReferralCode } });
-      while (codeCollision) {
-        newReferralCode = generateReferralCode();
-        codeCollision = await prisma.user.findUnique({ where: { referralCode: newReferralCode } });
-      }
-
-      const desiredRole: UserRole = stateData.intent === "host" ? "COMPANION" : "MEMBER";
 
       dbUser = await prisma.user.create({
         data: {
-          googleId: userInfo.sub,
-          email: emailNormalized,
-          name: userInfo.name || "Member",
-          avatarUrl: userInfo.picture || null,
-          role: desiredRole,
-          walletBalance: 0.0,
+          googleId,
+          email,
+          emailVerified: true,
+          name: googleName || "Member",
+          avatarUrl: picture,
+          phone: null,
+          role: "MEMBER",
+          walletBalance: 0,
           coinBalance: 100,
-          creditBalance: 100.0,
-          emailVerified: Boolean(userInfo.email_verified),
-          referralCode: newReferralCode,
-          referredById: referredByUser?.id || null,
+          creditBalance: 100,
+          referralCode: generateReferralCode(),
+          referredById,
           isUnlocked: false,
-          coinTransactions: {
-            create: {
-              type: CoinTransactionType.WELCOME_CREDIT,
-              amount: 100,
-              balanceAfter: 100,
-              description: "Welcome bonus for joining Meetzy Club (+100 Coins)",
-            },
-          },
         },
         include: {
           companion: {
@@ -217,60 +180,77 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // 6. Sign session token matching standard application JWT payload
-    const tokenPayload = {
+    await ensureUserWallet(dbUser.id);
+
+    const latestPass = dbUser.passes?.[0];
+    const isPassValid =
+      latestPass && (!latestPass.validUntil || new Date(latestPass.validUntil) > new Date());
+    const isUnlocked = Boolean(dbUser.isUnlocked) || Boolean(isPassValid);
+    const activePassTier = isUnlocked
+      ? dbUser.activePassTier || (latestPass ? String(latestPass.tier) : "ONE_MONTH")
+      : null;
+    const passExpiresAt = latestPass?.validUntil || dbUser.passExpiresAt;
+
+    const intent = parsedState.intent === "host" ? "host" : "member";
+    const hasCompanion = Boolean(dbUser.companion);
+    const resolvedRole =
+      dbUser.role === "ADMIN"
+        ? "ADMIN"
+        : intent === "host" && hasCompanion
+        ? "COMPANION"
+        : dbUser.role === "COMPANION" && intent === "host"
+        ? "COMPANION"
+        : "MEMBER";
+
+    const sessionPayload: UserTokenPayload = {
       userId: dbUser.id,
       phone: dbUser.phone || "",
-      email: dbUser.email,
-      name: dbUser.name,
-      role: dbUser.role as "MEMBER" | "COMPANION" | "ADMIN",
-      activeRole: (dbUser.role === "COMPANION" ? "host" : "member") as "member" | "host" | "admin",
-      avatarUrl: dbUser.avatarUrl,
-      isUnlocked: dbUser.isUnlocked,
-      activePassTier: dbUser.activePassTier || (dbUser.passes?.[0]?.tier ?? null),
-      passExpiresAt: dbUser.passExpiresAt?.toISOString() || null,
+      phoneVerified: Boolean(dbUser.phone && !dbUser.googleId && !dbUser.emailVerified),
+      email: dbUser.email || email,
+      name: dbUser.name || googleName || "Member",
+      role: resolvedRole as "MEMBER" | "COMPANION" | "ADMIN",
+      activeRole: resolvedRole === "COMPANION" ? "host" : "member",
+      avatarUrl: dbUser.companion?.avatarUrl || dbUser.avatarUrl || picture || null,
+      isUnlocked,
+      activePassTier,
+      passExpiresAt: passExpiresAt ? passExpiresAt.toISOString() : null,
     };
 
-    const sessionToken = signUserToken(tokenPayload, "7d");
-    await setSessionCookie(tokenPayload, "7d");
+    const token = signUserToken(sessionPayload, "7d");
 
-    // 7. Determine final redirect destination
-    const isMember = dbUser.role === "MEMBER";
-    const needsOnboarding = isMember && (!dbUser.onboardingCompleted || !dbUser.gender);
+    // Enforce member onboarding if profile, gender, or phone hasn't been completed yet
+    const needsOnboarding =
+      intent !== "host" &&
+      dbUser.role === "MEMBER" &&
+      (!dbUser.onboardingCompleted || !dbUser.gender || !dbUser.phone);
 
-    let destination: string;
-    if (needsOnboarding) {
+    let destination = "/explore";
+    if (intent === "host") {
+      destination = hasCompanion ? "/companion/dashboard" : "/become-a-companion/apply";
+    } else if (needsOnboarding) {
       destination = "/onboarding/member";
-    } else if (stateData.next && stateData.next.startsWith("/") && stateData.next !== "/login") {
-      destination = stateData.next;
-    } else {
-      destination = dbUser.role === "COMPANION" ? "/companion/dashboard" : "/explore";
+    } else if (
+      parsedState.next &&
+      parsedState.next.startsWith("/") &&
+      !parsedState.next.startsWith("//") &&
+      parsedState.next !== "/login"
+    ) {
+      destination = parsedState.next;
     }
 
-    const response = NextResponse.redirect(new URL(destination, req.url));
-
-    // Guarantee session cookie on response headers for edge / reverse-proxy compatibility
-    response.cookies.set(cookieName, sessionToken, {
+    const response = NextResponse.redirect(new URL(destination, origin).toString());
+    response.cookies.set(getSessionCookieName(), token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 7 * 24 * 60 * 60, // 7 days
+      maxAge: 7 * 24 * 60 * 60,
     });
-
-    // Clean up temporary CSRF state cookie
-    response.cookies.set("google_oauth_state", "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 0,
-      expires: new Date(0),
-    });
+    response.cookies.delete("companio_google_state");
 
     return response;
-  } catch (error: any) {
-    console.error("[GOOGLE OAUTH CALLBACK FATAL]:", error);
-    return NextResponse.redirect(new URL("/login?error=oauth_internal_error", req.url));
+  } catch (err) {
+    console.error("[GOOGLE OAUTH CALLBACK ERROR]:", err);
+    return redirectWithError(origin, "Failed to complete Google sign-in. Please try again.");
   }
 }

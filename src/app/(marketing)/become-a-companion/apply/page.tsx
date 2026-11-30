@@ -30,46 +30,12 @@ import { openRazorpayCheckout } from "@/lib/payments/razorpay";
 import { useToast } from "@/components/ui/toast";
 import { useWebOtp } from "@/hooks/use-web-otp";
 import { triggerCelebration } from "@/components/ui/celebration";
-
-function compressImage(file: File, maxDim: number = 1280, quality: number = 0.8): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve(e.target?.result as string);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      img.src = e.target?.result as string;
-    };
-    reader.readAsDataURL(file);
-  });
-}
+import { processAvatarUploadFile } from "@/lib/image-upload";
 
 function CompanionApplyForm() {
   const searchParams = useSearchParams();
   const toast = useToast();
-  const { user, hostProfile, isAuthenticated, isLoading: authLoading, refreshSession } = useAuth();
+  const { user, memberProfile, hostProfile, isAuthenticated, isLoading: authLoading, refreshSession } = useAuth();
 
   const urlPack = (searchParams.get("pack") || "").toUpperCase() as HostPackTier;
   const initialPack: HostPackTier =
@@ -106,6 +72,7 @@ function CompanionApplyForm() {
     activities: ["Coffee & Conversations", "Cafe Hopping"],
     availability: ["Weekdays (Mon-Fri)", "Weekends (Sat-Sun)"],
     preferredVenues: ["Artisan Coffee Shops", "Open Promenades & Parks"],
+    upiId: "",
     packTier: initialPack as HostPackTier,
     agreePublicOnly: true,
     agreePlatonic: true,
@@ -124,30 +91,111 @@ function CompanionApplyForm() {
     return () => clearTimeout(t);
   }, [resendCooldown]);
 
-  // Pre-fill verified phone and existing profile values from authenticated session
+  const sessionPhoneDigits = (user?.phone || memberProfile?.phone || "").replace(/\D/g, "").slice(-10);
+  const hasSessionPhone = sessionPhoneDigits.length === 10;
+  const isPhoneOtpVerified = Boolean(user?.phoneVerified && hasSessionPhone);
+  const savedExistingAvatar = hostProfile?.avatarUrl || user?.avatarUrl || "";
+  const prefilledDbRef = useRef({ member: false, host: false, avatar: false });
+
+  // Pre-fill all known profile and host details from DB via session snapshot
   useEffect(() => {
-    const sessionPhone = user?.phone || "";
-    if (sessionPhone) {
-      const cleanDigits = sessionPhone.replace(/\D/g, "").slice(-10);
-      setFormData((prev) => ({
-        ...prev,
-        phone: cleanDigits,
-      }));
-    }
+    if (!user && !memberProfile && !hostProfile) return;
 
-    if (user?.name && user.name.toLowerCase() !== "member") {
-      setFormData((prev) => ({
-        ...prev,
-        fullName: prev.fullName || user.name || "",
-        displayName: prev.displayName || hostProfile?.displayName || user.name?.split(" ")[0] || "",
-      }));
-    }
+    setFormData((prev) => {
+      const next = { ...prev };
 
-    if (hostProfile?.avatarUrl && !avatarBase64) {
-      setAvatarBase64(hostProfile.avatarUrl);
-      setAvatarFileName("current-avatar.jpg");
+      if (hasSessionPhone && prev.phone !== sessionPhoneDigits) {
+        next.phone = sessionPhoneDigits;
+      }
+
+      if (!prefilledDbRef.current.member && (user || memberProfile)) {
+        const dbName =
+          (memberProfile?.fullName && memberProfile.fullName !== "Member" && memberProfile.fullName !== "Meetzy Club Member"
+            ? memberProfile.fullName
+            : user?.name && user.name !== "Member"
+            ? user.name
+            : "") || "";
+        if (!prev.fullName && dbName) {
+          next.fullName = dbName;
+        }
+        if (!prev.displayName && dbName) {
+          next.displayName = dbName.split(" ")[0];
+        }
+
+        const dbGender = (hostProfile?.gender || memberProfile?.gender || user?.gender || "").toLowerCase();
+        if (dbGender === "female" || dbGender === "male" || dbGender === "other") {
+          next.gender = dbGender;
+        }
+
+        const rawCity = hostProfile?.city || hostProfile?.citySlug || memberProfile?.city || user?.city || "";
+        if (rawCity) {
+          const matchedCity = CITIES.find(
+            (c) => c.slug.toLowerCase() === rawCity.toLowerCase() || c.name.toLowerCase() === rawCity.toLowerCase()
+          );
+          if (matchedCity) {
+            next.city = matchedCity.name;
+          }
+        }
+
+        const dbArea = hostProfile?.locality || memberProfile?.area || user?.area || "";
+        if (!prev.locality && dbArea) {
+          next.locality = dbArea;
+        }
+
+        const dbBio = hostProfile?.bio || memberProfile?.bio || user?.bio || "";
+        if (!prev.bio && dbBio) {
+          next.bio = dbBio;
+        }
+
+        prefilledDbRef.current.member = true;
+      }
+
+      if (!prefilledDbRef.current.host && hostProfile) {
+        if (hostProfile.displayName) {
+          next.displayName = prev.displayName || hostProfile.displayName;
+        }
+        if (hostProfile.age && !prev.age) {
+          next.age = String(hostProfile.age);
+        }
+        if (hostProfile.hourlyRate) {
+          next.hourlyRate = String(hostProfile.hourlyRate);
+        }
+        if (hostProfile.locality && !prev.locality) {
+          next.locality = hostProfile.locality;
+        }
+        if (hostProfile.bio && !prev.bio) {
+          next.bio = hostProfile.bio;
+        }
+        if (hostProfile.spokenLanguages && hostProfile.spokenLanguages.length > 0) {
+          next.languages = hostProfile.spokenLanguages.join(", ");
+        }
+        if (hostProfile.acceptedActivities && hostProfile.acceptedActivities.length > 0) {
+          next.activities = hostProfile.acceptedActivities;
+        }
+        if (hostProfile.availabilitySlots && hostProfile.availabilitySlots.length > 0) {
+          next.availability = hostProfile.availabilitySlots;
+        }
+        if (hostProfile.preferredVenues && hostProfile.preferredVenues.length > 0) {
+          next.preferredVenues = hostProfile.preferredVenues;
+        }
+        if (hostProfile.upiId && !prev.upiId) {
+          next.upiId = hostProfile.upiId;
+        }
+        prefilledDbRef.current.host = true;
+      }
+
+      return next;
+    });
+
+    if (!prefilledDbRef.current.avatar) {
+      const existingAvatar = hostProfile?.avatarUrl || user?.avatarUrl || "";
+      if (existingAvatar) {
+        setAvatarBase64(existingAvatar);
+        setAvatarFileName("current-avatar.jpg");
+        prefilledDbRef.current.avatar = true;
+      }
     }
-  }, [user, hostProfile, avatarBase64]);
+  }, [user, memberProfile, hostProfile, hasSessionPhone, sessionPhoneDigits]);
 
   const handleSendAuthOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,24 +295,29 @@ function CompanionApplyForm() {
     if (!file) return;
 
     setIsAvatarProcessing(true);
-    setAvatarFileName(file.name);
     try {
-      const compressed = await compressImage(file, 800, 0.85);
-      setAvatarBase64(compressed);
+      const processed = await processAvatarUploadFile(file, 800, 0.85);
+      setAvatarBase64(processed.dataUrl);
+      setAvatarFileName(processed.fileName);
       setErrorMessage(null);
-    } catch {
-      const reader = new FileReader();
-      reader.onload = (readEvt) => {
-        if (readEvt.target?.result) {
-          setAvatarBase64(readEvt.target.result as string);
-          setErrorMessage(null);
-        }
-      };
-      reader.readAsDataURL(file);
+      toast.success("Profile photo updated.", "Photo Ready");
+    } catch (err) {
+      const msg = (err as Error)?.message || "Could not process selected photo. Please try a JPG or PNG image.";
+      setErrorMessage(msg);
+      toast.error(msg, "Upload Failed");
     } finally {
       setIsAvatarProcessing(false);
       if (e.target) e.target.value = "";
     }
+  };
+
+  const handleRemoveAvatar = () => {
+    setAvatarBase64("");
+    setAvatarFileName("");
+    if (avatarInputRef.current) {
+      avatarInputRef.current.value = "";
+    }
+    toast.success("Profile photo removed. Upload a clear headshot to continue.", "Photo Removed");
   };
 
   const handleAvailabilityToggle = (item: string) => {
@@ -290,6 +343,7 @@ function CompanionApplyForm() {
   };
 
   const phoneDigits = formData.phone.replace(/\D/g, "");
+  const phoneValidation = validateIndianMobileNumber(formData.phone);
   const ageNum = parseInt(formData.age, 10);
   const hourlyNum = Math.min(1299, Math.max(399, parseInt(formData.hourlyRate, 10) || 499));
   const selectedPack = {
@@ -306,7 +360,7 @@ function CompanionApplyForm() {
 
   const isStep1Valid = Boolean(
     formData.fullName.trim().length >= 2 &&
-      phoneDigits.length === 10 &&
+      (hasSessionPhone ? phoneDigits.length === 10 : phoneValidation.isValid) &&
       formData.gender &&
       formData.city &&
       formData.age &&
@@ -324,9 +378,13 @@ function CompanionApplyForm() {
       formData.bio.trim().length >= 15
   );
 
+  const cleanUpi = formData.upiId.trim();
+  const isUpiValid = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z0-9]{2,64}$/.test(cleanUpi);
+
   const isStep3Valid = Boolean(
     formData.availability.length > 0 &&
       formData.preferredVenues.length > 0 &&
+      isUpiValid &&
       formData.agreePublicOnly &&
       formData.agreePlatonic &&
       formData.agreeEscrowPin &&
@@ -341,11 +399,44 @@ function CompanionApplyForm() {
 
     if (step === 1) {
       if (!isStep1Valid) {
-        setErrorMessage("Please enter your full legal name and valid age (18+).");
+        setErrorMessage("Please enter your full legal name, valid 10-digit Indian mobile number, and age (18+).");
         return;
       }
+
+      // If this Google/Email account had no saved mobile number yet, persist Step 1 details (including mobile) to DB now
+      if (!hasSessionPhone && phoneValidation.isValid && isAuthenticated) {
+        setIsSubmitting(true);
+        try {
+          const cityObj = CITIES.find((c) => c.name === formData.city);
+          const saveRes = await fetch("/api/user/member-profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fullName: formData.fullName.trim(),
+              phone: phoneValidation.nationalNumber,
+              gender: formData.gender,
+              city: cityObj?.slug || formData.city.toLowerCase(),
+              area: formData.locality.trim(),
+            }),
+          });
+          const saveJson = await saveRes.json().catch(() => ({}));
+          if (!saveRes.ok) {
+            setErrorMessage(saveJson.error || "Could not save your mobile number to your profile.");
+            setIsSubmitting(false);
+            return;
+          }
+          await refreshSession();
+        } catch {
+          setErrorMessage("Network error saving your mobile number. Please retry.");
+          setIsSubmitting(false);
+          return;
+        } finally {
+          setIsSubmitting(false);
+        }
+      }
+
       setStep(2);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo(0, 0);
       return;
     }
 
@@ -355,11 +446,15 @@ function CompanionApplyForm() {
         return;
       }
       setStep(3);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo(0, 0);
       return;
     }
 
     if (step === 3) {
+      if (!isUpiValid) {
+        setErrorMessage("Please enter a valid Payout UPI ID (e.g. yourname@okaxis) to receive your 70% earnings.");
+        return;
+      }
       if (!isStep3Valid) {
         setErrorMessage("Please select availability, preferred venues, and accept all 4 safety pledges.");
         return;
@@ -412,6 +507,7 @@ function CompanionApplyForm() {
                   .filter(Boolean),
                 availabilitySlots: formData.availability,
                 preferredVenues: formData.preferredVenues,
+                upiId: cleanUpi,
                 packTier: selectedPack.tier,
                 avatarImage: avatarBase64 || undefined,
                 razorpayOrderId: paymentResponse.razorpay_order_id || orderData.orderId,
@@ -618,7 +714,7 @@ function CompanionApplyForm() {
                 <ul className="text-xs font-medium space-y-2 text-ink-soft">
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Your companion profile is now live on <strong>/explore</strong> with your uploaded photo, availability, and 70% payout guarantee.</span>
+                    <span>Your host profile is now live on <strong>/explore</strong> with your uploaded photo, availability, and 70% payout guarantee.</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -662,22 +758,51 @@ function CompanionApplyForm() {
                 </div>
 
                 <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-ink">
-                  Become a Verified Companion
+                  Become a Verified Host
                 </h1>
                 <p className="mt-1 text-xs sm:text-sm font-medium text-ink/70">
                   Earn 70% fixed payout on every meetup (INR 399 - 1,299/hr). Strictly platonic, public venues only.
                 </p>
 
                 <div className="mt-6 grid grid-cols-3 gap-2 text-center text-[11px] sm:text-xs">
-                  <div className={`border-2 border-ink p-2 font-black uppercase transition ${step >= 1 ? "bg-lime text-ink shadow-brutal-sm" : "bg-paper text-ink/40"}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMessage(null);
+                      setStep(1);
+                    }}
+                    className={`border-2 border-ink p-2 font-black uppercase transition cursor-pointer ${step >= 1 ? "bg-lime text-ink shadow-brutal-sm" : "bg-paper text-ink/40"}`}
+                  >
                     1. Verified Info
-                  </div>
-                  <div className={`border-2 border-ink p-2 font-black uppercase transition ${step >= 2 ? "bg-lime text-ink shadow-brutal-sm" : "bg-paper text-ink/40"}`}>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isStep1Valid) {
+                        setErrorMessage(null);
+                        setStep(2);
+                      } else {
+                        setErrorMessage("Complete Step 1 (Name, 10-digit mobile number & age 18+) first.");
+                      }
+                    }}
+                    className={`border-2 border-ink p-2 font-black uppercase transition cursor-pointer ${step >= 2 ? "bg-lime text-ink shadow-brutal-sm" : "bg-paper text-ink/60 hover:bg-paper-deep"}`}
+                  >
                     2. Persona &amp; Photo
-                  </div>
-                  <div className={`border-2 border-ink p-2 font-black uppercase transition ${step >= 3 ? "bg-lime text-ink shadow-brutal-sm" : "bg-paper text-ink/40"}`}>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isStep1Valid && isStep2Valid) {
+                        setErrorMessage(null);
+                        setStep(3);
+                      } else {
+                        setErrorMessage("Complete Steps 1 and 2 before moving to Pack & Safety.");
+                      }
+                    }}
+                    className={`border-2 border-ink p-2 font-black uppercase transition cursor-pointer ${step >= 3 ? "bg-lime text-ink shadow-brutal-sm" : "bg-paper text-ink/60 hover:bg-paper-deep"}`}
+                  >
                     3. Pack &amp; Safety
-                  </div>
+                  </button>
                 </div>
               </div>
 
@@ -710,11 +835,21 @@ function CompanionApplyForm() {
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="block text-xs font-black uppercase text-ink">
-                            Verified Mobile Number
+                            {isPhoneOtpVerified ? "Verified Mobile Number" : hasSessionPhone ? "Registered Mobile Number" : "Mobile Number (+91)"}
                           </label>
-                          <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 rounded">
-                            OTP Verified
-                          </span>
+                          {isPhoneOtpVerified ? (
+                            <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 rounded">
+                              OTP Verified
+                            </span>
+                          ) : hasSessionPhone ? (
+                            <span className="text-[10px] font-black uppercase text-ink bg-[#D4F7A5] border border-ink px-1.5 py-0.5 rounded">
+                              Registered
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-black uppercase text-ink bg-sunny/60 border border-ink px-1.5 py-0.5 rounded">
+                              Required
+                            </span>
+                          )}
                         </div>
                         <div className="relative">
                           <span className="absolute left-3 top-2.5 font-mono text-xs font-bold text-ink-muted">
@@ -722,11 +857,33 @@ function CompanionApplyForm() {
                           </span>
                           <input
                             type="tel"
-                            readOnly
+                            inputMode="numeric"
+                            maxLength={10}
+                            required
+                            readOnly={hasSessionPhone}
+                            placeholder={hasSessionPhone ? undefined : "Enter 10-digit mobile number"}
                             value={formData.phone}
-                            className="w-full border-2 border-ink bg-paper-deep/50 pl-12 pr-3.5 py-2.5 text-xs font-mono font-bold text-ink cursor-not-allowed"
+                            onChange={
+                              hasSessionPhone
+                                ? undefined
+                                : (e) =>
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      phone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                                    }))
+                            }
+                            className={`w-full border-2 border-ink pl-12 pr-3.5 py-2.5 text-xs font-mono font-bold text-ink placeholder:text-ink/40 focus:outline-none ${
+                              hasSessionPhone
+                                ? "bg-paper-deep/50 cursor-not-allowed"
+                                : "bg-paper focus:bg-white"
+                            }`}
                           />
                         </div>
+                        {!hasSessionPhone && phoneDigits.length > 0 && !phoneValidation.isValid && (
+                          <p className="mt-1 text-[11px] font-bold text-danger">
+                            {phoneValidation.error}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -821,7 +978,7 @@ function CompanionApplyForm() {
                           className="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-bold text-ink placeholder:text-ink/40 focus:outline-none"
                         />
                         <p className="mt-1 text-[11px] font-bold text-ink/60">
-                          Visible on your public companion profile card.
+                          Visible on your public host profile card.
                         </p>
                       </div>
 
@@ -831,38 +988,36 @@ function CompanionApplyForm() {
                         </label>
 
                         {avatarBase64 ? (
-                          <div className="border-2 border-ink bg-paper p-2.5 flex items-center justify-between shadow-brutal-sm">
-                            <div className="flex items-center gap-3">
+                          <div className="border-2 border-ink bg-paper p-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shadow-brutal-sm">
+                            <div className="flex items-center gap-3 min-w-0">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={avatarBase64}
                                 alt="Profile Avatar Preview"
-                                className="w-12 h-12 rounded-full border-2 border-ink object-cover"
+                                className="w-12 h-12 rounded-full border-2 border-ink object-cover shrink-0"
                               />
-                              <div>
+                              <div className="min-w-0">
                                 <span className="text-xs font-black text-ink block truncate max-w-[140px]">
-                                  {avatarFileName || "profile-photo.jpg"}
+                                  {isAvatarProcessing ? "Updating photo..." : avatarFileName || "profile-photo.jpg"}
                                 </span>
                                 <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
                                   <Check className="h-3 w-3" /> Ready
                                 </span>
                               </div>
                             </div>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => avatarInputRef.current?.click()}
-                                className="border border-ink bg-white px-2 py-1 text-[10px] font-black uppercase hover:bg-paper-deep cursor-pointer"
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <label
+                                htmlFor="avatar-upload-input"
+                                className="inline-flex items-center justify-center border-2 border-ink bg-white px-2.5 py-1 text-[10px] font-black uppercase text-ink hover:bg-sunny transition cursor-pointer select-none"
                               >
-                                Replace
-                              </button>
+                                {isAvatarProcessing ? "Wait..." : "Replace"}
+                              </label>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setAvatarBase64("");
-                                  setAvatarFileName("");
-                                }}
-                                className="p-1 text-danger hover:bg-danger/10 rounded cursor-pointer"
+                                onClick={handleRemoveAvatar}
+                                disabled={isAvatarProcessing}
+                                aria-label="Remove profile photo"
+                                className="inline-flex items-center justify-center border border-danger/40 bg-white p-1.5 text-danger hover:bg-danger/10 rounded cursor-pointer transition disabled:opacity-50"
                                 title="Remove photo"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -870,16 +1025,29 @@ function CompanionApplyForm() {
                             </div>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => avatarInputRef.current?.click()}
-                            className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-ink bg-paper p-3.5 hover:bg-paper-deep transition text-center cursor-pointer"
-                          >
-                            <Upload className="h-4 w-4 text-ink" />
-                            <span className="text-xs font-black text-ink">
-                              {isAvatarProcessing ? "Compressing photo..." : "Upload Profile Photo"}
-                            </span>
-                          </button>
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="avatar-upload-input"
+                              className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-ink bg-paper p-3.5 hover:bg-paper-deep transition text-center cursor-pointer select-none"
+                            >
+                              <Upload className="h-4 w-4 text-ink" />
+                              <span className="text-xs font-black text-ink">
+                                {isAvatarProcessing ? "Compressing photo..." : "Upload Profile Photo"}
+                              </span>
+                            </label>
+                            {savedExistingAvatar && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAvatarBase64(savedExistingAvatar);
+                                  setAvatarFileName("current-avatar.jpg");
+                                }}
+                                className="text-[11px] font-black text-ink underline hover:text-lavender cursor-pointer"
+                              >
+                                Use saved profile photo instead
+                              </button>
+                            )}
+                          </div>
                         )}
 
                         <input
@@ -888,7 +1056,7 @@ function CompanionApplyForm() {
                           type="file"
                           accept="image/*"
                           onChange={handleAvatarFile}
-                          className="hidden"
+                          className="sr-only"
                         />
                       </div>
                     </div>
@@ -1041,6 +1209,35 @@ function CompanionApplyForm() {
                       </div>
                     </div>
 
+                    {/* Payout UPI ID for Automated 70% Host Share */}
+                    <div className="border-2 border-ink bg-white p-4 space-y-2 shadow-brutal-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-black uppercase text-ink">
+                          Your Payout UPI ID (Receive 70% Earnings)
+                        </label>
+                        <span className="text-[10px] font-black uppercase bg-sunny/60 border border-ink px-1.5 py-0.5 rounded">
+                          Required
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. yourname@okaxis, 9876543210@ybl"
+                        value={formData.upiId}
+                        onChange={(e) => setFormData({ ...formData, upiId: e.target.value.trim() })}
+                        className="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-mono font-bold text-ink placeholder:text-ink/40 focus:bg-white focus:outline-none"
+                      />
+                      {formData.upiId.trim().length > 0 && !isUpiValid ? (
+                        <p className="text-[11px] font-bold text-danger">
+                          Enter a valid UPI ID (e.g. name@okaxis or phone@ybl).
+                        </p>
+                      ) : (
+                        <p className="text-[11px] font-medium text-ink-muted">
+                          Used to credit your 70% meetup share (INR {hostHourlyNet70}/hr at your current rate). Kept private; never shown to members.
+                        </p>
+                      )}
+                    </div>
+
                     {/* Weekly Availability */}
                     <div>
                       <label className="block text-xs font-black uppercase text-ink mb-1.5">
@@ -1160,6 +1357,19 @@ function CompanionApplyForm() {
 
                 {/* Navigation Controls */}
                 <div className="space-y-2.5 pt-4 border-t-2 border-ink">
+                  {!canProceed && (
+                    <p className="text-[11px] font-bold text-amber-800 bg-sunny/30 border border-ink/20 px-3 py-1.5 rounded-lg">
+                      {step === 1
+                        ? "Complete your Full Legal Name, 10-digit Mobile Number, and Age (18+) to continue."
+                        : step === 2
+                        ? !avatarBase64
+                          ? "Please upload a clear Profile Avatar Photo to continue."
+                          : formData.bio.trim().length < 15
+                          ? "Write a short bio (at least 15 characters) to continue."
+                          : "Complete Display Name, Photo, Spoken Languages, Activities, and Bio to continue."
+                        : "Enter a valid Payout UPI ID, availability, preferred venues, and accept all 4 commitments."}
+                    </p>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     {step > 1 ? (
                       <button
@@ -1208,7 +1418,7 @@ export default function ApplyPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-paper flex items-center justify-center font-display font-black text-ink">
-          Loading companion application...
+          Loading host application...
         </div>
       }
     >

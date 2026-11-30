@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { refundEscrowPaymentIfNeeded } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,14 @@ export async function GET() {
     }
 
     const bookings = await prisma.booking.findMany({
-      where: { companionId: host.id },
+      where: {
+        companionId: host.id,
+        bookingNumber: { not: { startsWith: "CMP-SEED-" } },
+      },
       include: {
         member: { select: { name: true } },
         activity: { select: { title: true } },
+        review: { select: { score: true, comment: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 30,
@@ -37,8 +42,14 @@ export async function GET() {
       bookingNumber: b.bookingNumber,
       memberName: b.member?.name || "Verified Member",
       activityTitle: b.activity?.title || "Meetup",
-      date: b.scheduledDate.toISOString().split("T")[0],
-      startTime: b.scheduledDate.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+      scheduledDate: b.scheduledDate.toISOString(),
+      date: b.scheduledDate.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+      startTime: b.scheduledDate.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+        timeZone: "Asia/Kolkata",
+      }),
       durationHours: b.durationHours,
       venueName: b.venueName,
       venueAddress: b.venueAddress,
@@ -46,6 +57,10 @@ export async function GET() {
       companionFee: Number(b.companionFee), // 70% Host Share
       status: b.status.toLowerCase(),
       escrowStatus: b.escrowStatus,
+      hostScore: b.hostScore ?? null,
+      hostComment: b.hostComment ?? null,
+      memberReviewScore: b.review?.score ?? null,
+      memberReviewComment: b.review?.comment ?? null,
       createdAt: b.createdAt.toISOString(),
     }));
 
@@ -118,9 +133,19 @@ export async function PATCH(req: NextRequest) {
         },
       });
 
+      await refundEscrowPaymentIfNeeded({
+        bookingId: booking.id,
+        memberId: booking.memberId,
+        totalAmount: Number(booking.totalAmount),
+        bookingNumber: booking.bookingNumber,
+        razorpayPaymentId: booking.razorpayPaymentId,
+        reason: "Booking declined by host",
+        refundPercent: 0.75,
+      });
+
       return NextResponse.json({
         success: true,
-        message: "Meetup request declined and escrow refunded to the member.",
+        message: "Meetup request declined and 75% escrow refund initiated to the member (25% deduction applied).",
       });
     }
   } catch (error) {

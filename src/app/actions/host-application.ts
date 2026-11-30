@@ -6,7 +6,7 @@ import { uploadHostAvatar } from '@/lib/cloudinary';
 import { getSession, setSessionCookie } from '@/lib/session';
 import { HOST_REGISTRATION_FEE } from '@/lib/data';
 import { HostPackTier } from '@/types';
-import { verifyRazorpaySignature } from '@/lib/razorpay';
+import { verifyRazorpaySignature, isValidUpiId, ensureRazorpayXContactAndUpiFundAccount } from '@/lib/razorpay';
 import { creditCoins } from '@/lib/wallet';
 import { CoinTransactionType } from '@prisma/client';
 
@@ -25,6 +25,7 @@ export interface SubmitHostApplicationInput {
   spokenLanguages?: string[];
   availabilitySlots?: string[];
   preferredVenues?: string[];
+  upiId?: string;
   packTier?: HostPackTier;
   avatarImage?: string;
   razorpayOrderId?: string;
@@ -35,10 +36,13 @@ export interface SubmitHostApplicationInput {
 export async function submitHostApplicationAction(input: SubmitHostApplicationInput) {
   try {
     const session = await getSession();
-    if (!session?.userId || !session?.phone) {
+    const cleanedInputPhone = String(input.phone || '').replace(/\D/g, '').slice(-10);
+    const resolvedPhone =
+      session?.phone || (cleanedInputPhone.length === 10 ? `+91${cleanedInputPhone}` : '');
+    if (!session?.userId || !resolvedPhone) {
       return {
         success: false,
-        error: 'Please sign in and verify your mobile number via SMS OTP before applying.',
+        error: 'Please sign in and provide a valid 10-digit mobile number before applying.',
       };
     }
 
@@ -136,21 +140,37 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
       };
     }
 
-    const preservedMemberName =
-      existingUser.name && existingUser.name !== 'Member'
+    const resolvedLegalName =
+      input.fullName?.trim().length >= 2
+        ? input.fullName.trim()
+        : existingUser.name && existingUser.name !== 'Member'
         ? existingUser.name
-        : input.fullName.trim();
+        : 'Verified Host';
+
+    let phoneToAssignToUser: string | null = null;
+    if (!existingUser.phone && resolvedPhone) {
+      const phoneOwner = await prisma.user.findUnique({
+        where: { phone: resolvedPhone },
+        select: { id: true },
+      });
+      if (!phoneOwner || phoneOwner.id === existingUser.id) {
+        phoneToAssignToUser = resolvedPhone;
+      }
+    }
 
     const updatedUser = await prisma.user.update({
       where: { id: existingUser.id },
       data: {
-        name: preservedMemberName,
+        name: resolvedLegalName,
+        ...(phoneToAssignToUser ? { phone: phoneToAssignToUser } : {}),
         role: 'COMPANION',
         isKycVerified: true,
         onboardingCompleted: true,
-        gender: existingUser.gender || input.gender || 'female',
-        city: existingUser.city || cityRecord.slug,
-        area: existingUser.area || input.locality?.trim() || null,
+        gender: input.gender || existingUser.gender || 'female',
+        city: cityRecord.slug || existingUser.city || 'bengaluru',
+        area: input.locality?.trim() || existingUser.area || null,
+        bio: existingUser.bio || input.bio.trim() || null,
+        avatarUrl: input.avatarImage?.startsWith('data:') ? avatarUrl : existingUser.avatarUrl || avatarUrl,
       },
     });
 
@@ -174,10 +194,36 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
         ? input.activities
         : ['Coffee & Conversations', 'City Walk'];
 
+    const cleanUpiId = String(input.upiId || '').trim();
+    if (cleanUpiId && !isValidUpiId(cleanUpiId)) {
+      return { success: false, error: 'Please provide a valid Payout UPI ID (e.g. name@okaxis).' };
+    }
+
+    let razorpayContactId: string | null = existingUser.companion?.razorpayContactId || null;
+    let razorpayFundAccountId: string | null = existingUser.companion?.razorpayFundAccountId || null;
+    if (cleanUpiId) {
+      const sameUpi = existingUser.companion?.upiId === cleanUpiId;
+      const faSetup = await ensureRazorpayXContactAndUpiFundAccount({
+        userId: existingUser.id,
+        name: input.fullName.trim(),
+        email: existingUser.email,
+        phone: existingUser.phone || resolvedPhone,
+        upiId: cleanUpiId,
+        existingContactId: razorpayContactId,
+        existingFundAccountId: sameUpi ? razorpayFundAccountId : null,
+      }).catch(() => ({ success: false as const }));
+      if (faSetup.success) {
+        razorpayContactId = faSetup.contactId || razorpayContactId;
+        razorpayFundAccountId = faSetup.fundAccountId || razorpayFundAccountId;
+      } else if (!sameUpi) {
+        razorpayFundAccountId = null;
+      }
+    }
+
     // Save HostApplication record
     const application = await prisma.hostApplication.create({
       data: {
-        phone: existingUser.phone || input.phone || '',
+        phone: existingUser.phone || resolvedPhone,
         fullName: input.fullName.trim(),
         city: cityRecord.name,
         locality: input.locality?.trim() || null,
@@ -188,6 +234,7 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
         availabilitySlots,
         preferredVenues,
         packTier: packOption.tier,
+        upiId: cleanUpiId || null,
         razorpayOrderId: orderId || null,
         razorpayPaymentId: paymentId,
         selfieVideoUrl: avatarUrl,
@@ -220,6 +267,9 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
         acceptedActivities,
         availabilitySlots,
         preferredVenues,
+        ...(cleanUpiId ? { upiId: cleanUpiId } : {}),
+        ...(razorpayContactId ? { razorpayContactId } : {}),
+        ...(razorpayFundAccountId !== undefined ? { razorpayFundAccountId } : {}),
         hostPackTier: packOption.tier,
         hostPackExpiresAt: packExpiresAt,
         photoVerified: true,
@@ -243,6 +293,9 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
         acceptedActivities,
         availabilitySlots,
         preferredVenues,
+        upiId: cleanUpiId || null,
+        razorpayContactId,
+        razorpayFundAccountId,
         hostPackTier: packOption.tier,
         hostPackExpiresAt: packExpiresAt,
         photoVerified: true,
@@ -284,7 +337,11 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
 
     await setSessionCookie({
       userId: updatedUser.id,
-      phone: updatedUser.phone || '',
+      phone: updatedUser.phone || session.phone || "",
+      phoneVerified: Boolean(
+        (updatedUser.phone || session.phone) &&
+          (session.phoneVerified || (!updatedUser.emailVerified && !updatedUser.googleId))
+      ),
       email: updatedUser.email || null,
       name: updatedUser.name || cleanDisplayName,
       role: 'COMPANION',
