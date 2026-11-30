@@ -152,7 +152,7 @@ export default async function CompanionProfilePage({ params }: CompanionProfileP
                       alt={companion.name}
                       fill
                       sizes="(max-width: 640px) 112px, 144px"
-                      className="object-cover"
+                      className="object-cover blur-md scale-110"
                       priority
                     />
                   </div>

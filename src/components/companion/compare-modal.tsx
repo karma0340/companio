@@ -99,15 +99,16 @@ export function CompareModal({
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-ink bg-paper-deep">
                       <Image
                         src={
+                          comp.blurredAvatarUrl ||
                           comp.avatarUrl ||
                           (comp.gender === 'male'
-                            ? 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/aarav-mum.jpg'
-                            : 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/ananya-del.jpg')
+                            ? 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/aarav-mum.jpg'
+                            : 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/ananya-del.jpg')
                         }
                         alt={comp.name}
                         fill
                         sizes="64px"
-                        className="object-cover"
+                        className="object-cover blur-md scale-110"
                       />
                     </div>
                     <div className="min-w-0">

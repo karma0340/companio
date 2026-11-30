@@ -51,13 +51,13 @@ export function CompanionCard({
 
   const defaultFallback =
     companion.gender === 'male'
-      ? 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/aarav-mum.jpg'
-      : 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/ananya-del.jpg';
-  const [imgSrc, setImgSrc] = useState(companion.avatarUrl || defaultFallback);
+      ? 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/aarav-mum.jpg'
+      : 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face,e_blur:1000/meetzy/companions/ananya-del.jpg';
+  const [imgSrc, setImgSrc] = useState(companion.blurredAvatarUrl || companion.avatarUrl || defaultFallback);
 
   useEffect(() => {
-    setImgSrc(companion.avatarUrl || defaultFallback);
-  }, [companion.avatarUrl, defaultFallback]);
+    setImgSrc(companion.blurredAvatarUrl || companion.avatarUrl || defaultFallback);
+  }, [companion.blurredAvatarUrl, companion.avatarUrl, defaultFallback]);
 
   const redirectToLogin = (actionLabel: string) => {
     toast({
@@ -179,7 +179,7 @@ export function CompanionCard({
               alt={companion.name}
               fill
               priority={priority}
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              className="object-cover blur-md scale-110 transition-transform duration-300 group-hover:scale-115"
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
               onError={() => {
                 if (imgSrc !== defaultFallback) {
