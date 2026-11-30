@@ -168,6 +168,7 @@ model User {
   updatedAt       DateTime    @updatedAt
 
   companion       Companion?
+  adminProfile    AdminProfile?
   passes          AccessPass[]
   memberBookings  Booking[]       @relation("MemberBookings")
   chatMessages    ChatMessage[]
@@ -514,3 +515,40 @@ model ChatUnlock {
   @@index([status])
   @@index([refundDeadline])
 }
+
+// ----------------------------------------------------
+// ADMIN OPERATIONS & AUDIT TRAIL
+// ----------------------------------------------------
+
+model AdminProfile {
+  id              String            @id @default(uuid())
+  userId          String            @unique
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  operatorName    String
+  department      String            @default("Operations") // "Executive", "Operations", "Finance", "Safety"
+  role            String            @default("SUPER_ADMIN") // "SUPER_ADMIN", "OPS_MANAGER", "SAFETY_OFFICER", "FINANCE"
+  isActive        Boolean           @default(true)
+  lastLoginAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  auditLogs       AdminAuditLog[]
+}
+
+model AdminAuditLog {
+  id              String        @id @default(uuid())
+  adminProfileId  String
+  adminProfile    AdminProfile  @relation(fields: [adminProfileId], references: [id], onDelete: Cascade)
+  action          String        // e.g. "KYC_APPROVED", "REFUND_EXECUTED", "HOST_BANNED"
+  targetEntity    String        // "HostApplication", "Booking", "Transaction", "User"
+  targetId        String
+  details         Json?         // Structured snapshot of previous state vs new state
+  ipAddress       String?
+  createdAt       DateTime      @default(now())
+
+  @@index([adminProfileId])
+  @@index([action])
+  @@index([targetEntity, targetId])
+  @@index([createdAt])
+}
+
