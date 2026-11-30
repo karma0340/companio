@@ -109,6 +109,7 @@ const ORGANIZATION_JSON_LD = {
       name: "Meetzy Club",
       url: SITE_URL,
       logo: `${SITE_URL}/icon.png`,
+      sameAs: ["https://www.instagram.com/meetzy.club/"],
       description:
         "India's verified platonic companionship directory for gym partners, movie buddies, coffee chats, and public social meetups.",
       contactPoint: {

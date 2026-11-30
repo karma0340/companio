@@ -170,7 +170,7 @@ export function SeededProfileSwitcher({ accessKey, compact = false }: SeededProf
                   setEmail(e.target.value);
                   setError(null);
                 }}
-                placeholder="snowgirl0340@gmail.com"
+                placeholder="Enter operator email"
                 className="w-full rounded-xl border-2 border-ink bg-paper/40 pl-9 pr-3 py-2.5 text-xs font-bold text-ink focus:bg-white focus:outline-none focus:shadow-brutal-xs"
                 required
               />

@@ -108,7 +108,7 @@ export function HowItWorksJourney({ showHero = true }: HowItWorksJourneyProps) {
               id="hiw-heading"
               className="font-display text-4xl sm:text-5xl md:text-6xl font-black text-ink tracking-tight leading-[1.1]"
             >
-              How Companio works,{' '}
+              How Meetzy Club works,{' '}
               <span className="bg-sunny px-3 py-0.5 border-brutal rounded-2xl shadow-brutal-sm inline-block">
                 in five steps.
               </span>

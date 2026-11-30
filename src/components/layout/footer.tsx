@@ -39,6 +39,17 @@ export function Footer() {
                   meetzyclub@gmail.com
                 </a>
               </p>
+              <p className="text-xs text-ink-soft">
+                Official Instagram:{' '}
+                <a
+                  href="https://www.instagram.com/meetzy.club/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold underline text-ink"
+                >
+                  @meetzy.club
+                </a>
+              </p>
             </div>
           </div>
 
@@ -166,7 +177,7 @@ export function Footer() {
         {/* Bottom Bar: Copyright & Made in India */}
         <div className="mt-12 pt-8 border-t-brutal flex flex-col sm:flex-row items-center justify-between gap-4 font-display text-xs font-bold text-ink-soft">
           <div className="flex items-center gap-1.5">
-            <span>© 2026 Meetzy Club Labs. Strictly platonic companionship.</span>
+            <span>© 2026 Meetzy Club. Strictly platonic companionship.</span>
           </div>
 
           <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border-brutal-sm shadow-brutal-sm text-ink">

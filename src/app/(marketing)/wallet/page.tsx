@@ -274,7 +274,7 @@ export default function WalletPage() {
 
   const activeLink = referralLink || (typeof window !== 'undefined'
     ? `${window.location.origin}/?ref=${wallet?.referral.code || user?.referralCode || 'JOIN'}`
-    : `https://companio-eight.vercel.app/?ref=${wallet?.referral.code || user?.referralCode || 'JOIN'}`);
+    : `https://meetzy.club/?ref=${wallet?.referral.code || user?.referralCode || 'JOIN'}`);
 
   const copyReferralLink = () => {
     navigator.clipboard.writeText(activeLink);

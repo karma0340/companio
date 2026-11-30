@@ -8,7 +8,7 @@ import { ShieldAlert, CheckCircle2, Clock, RotateCcw, AlertTriangle, KeyRound } 
 
 export const metadata: Metadata = {
   title: "Terms of Service — Platonic Rules, Escrow & User Agreement",
-  description: "Official terms and conditions governing Companio and Meetzy Club. Strict platonic public venue rules, escrow refunds, and 4-digit PIN verification.",
+  description: "Official terms and conditions governing Meetzy Club. Strict platonic public venue rules, escrow refunds, and 4-digit PIN verification.",
 };
 
 export default function TermsPage() {
@@ -73,7 +73,7 @@ export default function TermsPage() {
                 1. Intermediary Technology Platform
               </h2>
               <p>
-                Companio (&ldquo;Meetzy Club&rdquo;) is an electronic communications and intermediary software marketplace connecting independent adult individuals (&ldquo;Members&rdquo;) with local companions (&ldquo;Hosts&rdquo;) for friendly, strictly platonic social activities in public spaces. Companio is <strong>not</strong> an employer, agent, dating service, matrimonial bureau, or adult entertainment provider. Hosts operate as independent individuals who determine their own availability, activities, and hourly rates.
+                Meetzy Club is an electronic communications and intermediary software marketplace connecting independent adult individuals (&ldquo;Members&rdquo;) with local companions (&ldquo;Hosts&rdquo;) for friendly, strictly platonic social activities in public spaces. Meetzy Club is <strong>not</strong> an employer, agent, dating service, matrimonial bureau, or adult entertainment provider. Hosts operate as independent individuals who determine their own availability, activities, and hourly rates.
               </p>
             </section>
 
@@ -91,7 +91,7 @@ export default function TermsPage() {
                 3. Strictly Platonic &amp; Public Venues Mandate
               </h2>
               <p>
-                The cornerstone of Companio is safe, open, and strictly platonic human connection:
+                The cornerstone of Meetzy Club is safe, open, and strictly platonic human connection:
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-ink-soft">
                 <li>
@@ -174,7 +174,7 @@ export default function TermsPage() {
                 8. Off-Platform Payment Prohibition
               </h2>
               <p>
-                Soliciting or accepting cash payments, direct UPI transfers, or gifts outside the official Companio payment gateway is strictly prohibited. Engaging in off-platform transactions voids all escrow protections and insurance guarantees, resulting in permanent deactivation of both user accounts.
+                Soliciting or accepting cash payments, direct UPI transfers, or gifts outside the official Meetzy Club payment gateway is strictly prohibited. Engaging in off-platform transactions voids all escrow protections, resulting in permanent deactivation of both user accounts.
               </p>
             </section>
 
@@ -183,7 +183,7 @@ export default function TermsPage() {
                 9. Limitation of Liability &amp; Governing Law
               </h2>
               <p>
-                To the maximum extent permitted by Indian law, Companio / Meetzy Club shall not be liable for any indirect, incidental, or consequential damages resulting from interpersonal interactions during meetups. Users agree to indemnify and hold harmless Companio, its directors, and affiliates. These Terms are governed exclusively by the laws of India, with courts in Chandigarh / New Delhi possessing exclusive jurisdiction.
+                To the maximum extent permitted by Indian law, Meetzy Club shall not be liable for any indirect, incidental, or consequential damages resulting from interpersonal interactions during meetups. Users agree to indemnify and hold harmless Meetzy Club, its operators, and affiliates. These Terms are governed exclusively by the laws of India, with courts in New Delhi / Chandigarh possessing exclusive jurisdiction.
               </p>
             </section>
 

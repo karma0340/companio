@@ -332,7 +332,7 @@ export default function ProfilePage() {
               <div className="rounded-xl border-2 border-ink bg-paper p-3 space-y-1">
                 <div className="text-[10px] font-black uppercase text-ink-muted">Your Referral Code</div>
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-black tracking-wider text-ink">{user?.referralCode || 'COMPANIO'}</span>
+                  <span className="font-mono text-xs font-black tracking-wider text-ink">{user?.referralCode || 'MEETZY'}</span>
                   <button
                     type="button"
                     onClick={() => {

@@ -234,7 +234,7 @@ export default function ContactPage() {
                 </span>
                 <h3 className="text-sm font-black uppercase text-ink">Grievance Officer</h3>
                 <div className="text-xs font-bold text-ink/80 space-y-1">
-                  <p>Officer: Mohit Tyagi</p>
+                  <p>Contact: Meetzy Club Trust &amp; Grievance Team</p>
                   <p>Designation: Grievance Redressal Officer</p>
                   <p>Email: <a href="mailto:meetzyclub@gmail.com" className="underline">meetzyclub@gmail.com</a></p>
                   <p>Response SLA: Within 24-48 hours</p>
@@ -242,12 +242,21 @@ export default function ContactPage() {
               </div>
 
               <div className="border-brutal shadow-brutal bg-white p-6 space-y-3">
-                <h3 className="text-sm font-black uppercase text-ink">Registered Office</h3>
+                <h3 className="text-sm font-black uppercase text-ink">Official Platform</h3>
                 <div className="text-xs font-bold text-ink/80 space-y-1">
-                  <p>TRYCOMPANIOLABS LLP</p>
-                  <p>DPT 808B, DLF Prime Tower</p>
-                  <p>Okhla Phase-I, New Delhi – 110020</p>
-                  <p>LLPIN: ACY-1464</p>
+                  <p>Meetzy Club</p>
+                  <p>
+                    Instagram:{' '}
+                    <a
+                      href="https://www.instagram.com/meetzy.club/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      @meetzy.club
+                    </a>
+                  </p>
+                  <p>Website: meetzy.club (India)</p>
                 </div>
               </div>
 

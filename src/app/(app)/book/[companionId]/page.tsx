@@ -854,7 +854,7 @@ export default function BookPage({ params }: BookPageProps) {
               <p className="text-[11px] font-medium text-ink-muted pt-1 border-t border-ink/10">
                 Payments are processed securely by Razorpay. Questions?{' '}
                 <Link href="/contact" className="underline font-bold text-ink hover:text-ink-muted">
-                  Contact The Companio Team
+                  Contact The Meetzy Club Team
                 </Link>
               </p>
             </div>

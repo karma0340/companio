@@ -60,7 +60,7 @@ export default function PassReceiptPage() {
     };
   }, [passId]);
 
-  const invoiceNumber = `CMPN-${new Date(passData?.createdAt || Date.now()).getFullYear()}-${passId
+  const invoiceNumber = `MTZY-${new Date(passData?.createdAt || Date.now()).getFullYear()}-${passId
     .slice(-6)
     .toUpperCase()}`;
   const formattedDate = new Date(passData?.createdAt || Date.now()).toLocaleDateString('en-IN', {
@@ -133,7 +133,7 @@ export default function PassReceiptPage() {
                 Meetzy<span className="text-pink-600">Club</span>
               </div>
               <p className="text-xs font-bold text-ink-muted mt-1">
-                Official Access Pass Tax Invoice &amp; Payment Receipt
+                Official Access Pass Payment Receipt
               </p>
               <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black text-emerald-800 uppercase mt-2">
                 <CheckCircle2 className="h-3 w-3" />
@@ -143,7 +143,7 @@ export default function PassReceiptPage() {
 
             <div className="text-left sm:text-right font-mono text-xs font-bold space-y-1">
               <div>
-                Invoice: <span className="font-black text-ink">{invoiceNumber}</span>
+                Receipt No: <span className="font-black text-ink">{invoiceNumber}</span>
               </div>
               <div>
                 Date: <span className="font-black text-ink">{formattedDate}</span>
@@ -153,9 +153,6 @@ export default function PassReceiptPage() {
                   Payment ID: <span className="text-ink">{passData.razorpayPaymentId}</span>
                 </div>
               )}
-              <div>
-                GSTIN: <span className="text-ink">07AAACM1234F1Z8</span>
-              </div>
             </div>
           </div>
 
@@ -174,10 +171,10 @@ export default function PassReceiptPage() {
                 Issued By
               </span>
               <div className="font-display text-sm font-black text-ink">
-                Meetzy Club Technologies Pvt Ltd
+                Meetzy Club
               </div>
               <div className="text-ink-soft">Verified Platonic Social Platform</div>
-              <div className="text-ink-soft">New Delhi &middot; Chandigarh &middot; Bengaluru</div>
+              <div className="text-ink-soft">Instagram: @meetzy.club &middot; India</div>
             </div>
           </div>
 
@@ -238,7 +235,7 @@ export default function PassReceiptPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between border-t border-ink/20 pt-4 text-[10px] text-ink-muted font-bold gap-2">
-            <div>This is a computer-generated tax invoice. No signature is required.</div>
+            <div>This is a computer-generated payment receipt. No signature is required.</div>
             <div>meetzyclub@gmail.com</div>
           </div>
         </div>

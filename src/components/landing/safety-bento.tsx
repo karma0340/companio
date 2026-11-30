@@ -132,7 +132,7 @@ export function SafetyBento() {
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-ink shrink-0" />
           <span className="font-display font-black text-ink">
-            Companio Safety Architecture: Engineered for zero awkwardness & 100% peace of mind.
+            Meetzy Club Safety Architecture: Engineered for zero awkwardness & 100% peace of mind.
           </span>
         </div>
 

@@ -84,8 +84,19 @@ export default function AboutPage() {
 
             <div className="pt-6 border-t-2 border-ink flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-black uppercase text-ink">Corporate Entity</p>
-                <p className="text-xs font-bold text-ink/60">TRYCOMPANIOLABS LLP · New Delhi, India</p>
+                <p className="text-xs font-black uppercase text-ink">Brand &amp; Community</p>
+                <p className="text-xs font-bold text-ink/60">
+                  Meetzy Club &middot;{' '}
+                  <a
+                    href="https://www.instagram.com/meetzy.club/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-ink"
+                  >
+                    @meetzy.club
+                  </a>{' '}
+                  &middot; India
+                </p>
               </div>
               <Link
                 href="/explore"
