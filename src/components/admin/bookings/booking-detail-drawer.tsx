@@ -17,7 +17,7 @@ import type { AdminBookingRow } from "@/lib/admin/bookings-queries";
 interface BookingDetailDrawerProps {
   booking: AdminBookingRow | null;
   onClose: () => void;
-  onActionDone: () => void;
+  onActionDone: (updatedFields: Partial<AdminBookingRow> & { id: string }) => void;
 }
 
 export function BookingDetailDrawer({
@@ -55,7 +55,17 @@ export function BookingDetailDrawer({
       }
       setFeedback({ type: "ok", msg: json.message || "Override applied." });
       setReason("");
-      onActionDone();
+      const nextPatch: Partial<AdminBookingRow> & { id: string } = { id: booking.id };
+      if (action === "force_complete") {
+        nextPatch.status = "COMPLETED";
+        nextPatch.escrowStatus = "RELEASED_TO_HOST";
+      } else if (action === "cancel_refund") {
+        nextPatch.status = "CANCELLED";
+        nextPatch.escrowStatus = "REFUNDED_TO_MEMBER";
+      } else if (action === "mark_disputed") {
+        nextPatch.escrowStatus = "DISPUTED";
+      }
+      onActionDone(nextPatch);
     } catch {
       setFeedback({ type: "err", msg: "Network error while applying booking override." });
     } finally {
@@ -79,7 +89,7 @@ export function BookingDetailDrawer({
               <StatusBadge status={booking.escrowStatus} />
             </div>
             <span className="font-mono text-xs font-bold text-[#5C5954]">
-              PIN: {booking.pinVerifiedAt ? "Verified" : "Unverified"}
+              PIN: <strong className="text-[#141414]">{booking.verificationPin}</strong> ({booking.pinVerifiedAt ? "Verified" : "Pending"})
             </span>
           </div>
 
@@ -127,9 +137,20 @@ export function BookingDetailDrawer({
               </span>
             </div>
             <div>
-              <strong className="text-[#141414]">Razorpay Payment:</strong>{" "}
+              <strong className="text-[#141414]">Payment ID:</strong>{" "}
               <span className="font-mono">{booking.razorpayPaymentId || "Wallet / N/A"}</span>
             </div>
+            <div>
+              <strong className="text-[#141414]">Scheduled:</strong>{" "}
+              {new Date(booking.scheduledDate).toLocaleString("en-IN")} | Created{" "}
+              {new Date(booking.createdAt).toLocaleDateString("en-IN")}
+            </div>
+            {booking.hostScore !== null && (
+              <div>
+                <strong className="text-[#141414]">Host Feedback:</strong> {booking.hostScore}/5{" "}
+                {booking.hostComment ? `— ${booking.hostComment}` : ""}
+              </div>
+            )}
           </div>
         </div>
 

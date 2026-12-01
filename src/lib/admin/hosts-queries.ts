@@ -12,6 +12,10 @@ export interface AdminHostRow {
   cityName: string;
   locality: string | null;
   bio: string;
+  spokenLanguages: string[];
+  acceptedActivities: string[];
+  availabilitySlots: string[];
+  preferredVenues: string[];
   hourlyRate: number;
   hostLevel: string;
   hostPackTier: string | null;
@@ -24,6 +28,8 @@ export interface AdminHostRow {
   upiVerified: boolean;
   isSeeded: boolean;
   isSuspended: boolean;
+  isOnlineNow: boolean;
+  lastActiveAt: string | null;
   phone: string | null;
   email: string | null;
   walletBalance: number;
@@ -82,6 +88,10 @@ export async function getHostsConsoleData(): Promise<HostsConsoleData> {
         city: { select: { name: true } },
         locality: true,
         bio: true,
+        spokenLanguages: true,
+        acceptedActivities: true,
+        availabilitySlots: true,
+        preferredVenues: true,
         hourlyRate: true,
         hostLevel: true,
         hostPackTier: true,
@@ -96,6 +106,7 @@ export async function getHostsConsoleData(): Promise<HostsConsoleData> {
           select: {
             isSeeded: true,
             isSuspended: true,
+            lastActiveAt: true,
             phone: true,
             email: true,
             walletBalance: true,
@@ -127,37 +138,51 @@ export async function getHostsConsoleData(): Promise<HostsConsoleData> {
     realCountByCompanion.set(row.companionId, row._count.id);
   }
 
+  const onlineCutoffMs = Date.now() - 15 * 60 * 1000;
+
   return {
-    hosts: companions.map((c) => ({
-      id: c.id,
-      userId: c.userId,
-      displayName: c.displayName,
-      maskedName: c.maskedName,
-      age: c.age,
-      gender: c.gender || "female",
-      avatarUrl: c.avatarUrl,
-      cityId: c.cityId,
-      cityName: c.city.name,
-      locality: c.locality,
-      bio: c.bio,
-      hourlyRate: Number(c.hourlyRate),
-      hostLevel: c.hostLevel,
-      hostPackTier: c.hostPackTier,
-      completedMeetups: c.completedMeetups,
-      photoVerified: c.photoVerified,
-      ratingAverage: Number(c.ratingAverage),
-      totalReviews: c.totalReviews,
-      isAvailable: c.isAvailable,
-      upiId: c.upiId,
-      upiVerified: c.upiVerified,
-      isSeeded: c.user.isSeeded,
-      isSuspended: c.user.isSuspended,
-      phone: c.user.phone,
-      email: c.user.email,
-      walletBalance: Number(c.user.walletBalance),
-      coinBalance: c.user.coinBalance,
-      realBookingsCount: realCountByCompanion.get(c.id) || 0,
-    })),
+    hosts: companions.map((c) => {
+      const lastActiveMs = c.user.lastActiveAt ? c.user.lastActiveAt.getTime() : 0;
+      const isOnlineNow = Boolean(
+        !c.user.isSeeded && !c.user.isSuspended && lastActiveMs >= onlineCutoffMs
+      );
+      return {
+        id: c.id,
+        userId: c.userId,
+        displayName: c.displayName,
+        maskedName: c.maskedName,
+        age: c.age,
+        gender: c.gender || "female",
+        avatarUrl: c.avatarUrl,
+        cityId: c.cityId,
+        cityName: c.city.name,
+        locality: c.locality,
+        bio: c.bio,
+        spokenLanguages: c.spokenLanguages,
+        acceptedActivities: c.acceptedActivities,
+        availabilitySlots: c.availabilitySlots,
+        preferredVenues: c.preferredVenues,
+        hourlyRate: Number(c.hourlyRate),
+        hostLevel: c.hostLevel,
+        hostPackTier: c.hostPackTier,
+        completedMeetups: c.completedMeetups,
+        photoVerified: c.photoVerified,
+        ratingAverage: Number(c.ratingAverage),
+        totalReviews: c.totalReviews,
+        isAvailable: c.isAvailable,
+        upiId: c.upiId,
+        upiVerified: c.upiVerified,
+        isSeeded: c.user.isSeeded,
+        isSuspended: c.user.isSuspended,
+        isOnlineNow,
+        lastActiveAt: c.user.lastActiveAt ? c.user.lastActiveAt.toISOString() : null,
+        phone: c.user.phone,
+        email: c.user.email,
+        walletBalance: Number(c.user.walletBalance),
+        coinBalance: c.user.coinBalance,
+        realBookingsCount: realCountByCompanion.get(c.id) || 0,
+      };
+    }),
     applications: applications.map((a) => ({
       id: a.id,
       phone: a.phone,

@@ -5,6 +5,124 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 
+export const dynamic = "force-dynamic";
+
+export async function GET(
+  _request: NextRequest,
+  context: { params: { id: string } }
+) {
+  const auth = await requireAdminApi();
+  if (!auth.ok) return auth.response;
+
+  const userId = context.params.id;
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        companion: {
+          select: {
+            id: true,
+            displayName: true,
+            hourlyRate: true,
+            isAvailable: true,
+            completedMeetups: true,
+            city: { select: { name: true } },
+          },
+        },
+        passes: {
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        },
+        memberBookings: {
+          where: { NOT: { bookingNumber: { startsWith: "CMP-SEED-" } } },
+          orderBy: { createdAt: "desc" },
+          take: 10,
+          select: {
+            id: true,
+            bookingNumber: true,
+            status: true,
+            totalAmount: true,
+            scheduledDate: true,
+            companion: { select: { displayName: true } },
+            activity: { select: { title: true } },
+          },
+        },
+        coinTransactions: {
+          orderBy: { createdAt: "desc" },
+          take: 15,
+        },
+      },
+    });
+
+    if (!user) {
+      return NextResponse.json({ success: false, error: "User not found." }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: user.id,
+        name: user.name || "",
+        phone: user.phone || "",
+        email: user.email || "",
+        role: user.role,
+        gender: user.gender || "",
+        city: user.city || "",
+        area: user.area || "",
+        bio: user.bio || "",
+        emergencyContact: user.emergencyContact || "",
+        coinBalance: user.coinBalance,
+        walletBalance: Number(user.walletBalance),
+        activePassTier: user.activePassTier,
+        referralCode: user.referralCode,
+        isKycVerified: user.isKycVerified,
+        isSuspended: user.isSuspended,
+        isSeeded: user.isSeeded,
+        onboardingCompleted: user.onboardingCompleted,
+        lastActiveAt: user.lastActiveAt ? user.lastActiveAt.toISOString() : null,
+        createdAt: user.createdAt.toISOString(),
+        companion: user.companion
+          ? {
+              id: user.companion.id,
+              displayName: user.companion.displayName,
+              hourlyRate: Number(user.companion.hourlyRate),
+              isAvailable: user.companion.isAvailable,
+              completedMeetups: user.companion.completedMeetups,
+              cityName: user.companion.city.name,
+            }
+          : null,
+        passes: user.passes.map((p) => ({
+          id: p.id,
+          tier: p.tier,
+          pricePaid: Number(p.pricePaid),
+          status: p.status,
+          validUntil: p.validUntil ? p.validUntil.toISOString() : null,
+        })),
+        bookings: user.memberBookings.map((b) => ({
+          id: b.id,
+          bookingNumber: b.bookingNumber,
+          status: b.status,
+          totalAmount: Number(b.totalAmount),
+          scheduledDate: b.scheduledDate.toISOString(),
+          hostName: b.companion.displayName,
+          activityTitle: b.activity.title,
+        })),
+        coinTransactions: user.coinTransactions.map((ct) => ({
+          id: ct.id,
+          type: ct.type,
+          amount: ct.amount,
+          balanceAfter: ct.balanceAfter,
+          description: ct.description,
+          createdAt: ct.createdAt.toISOString(),
+        })),
+      },
+    });
+  } catch (err) {
+    console.error("[ADMIN_USER_GET_ERROR]", err);
+    return NextResponse.json({ success: false, error: "Failed to load user details." }, { status: 500 });
+  }
+}
+
 export async function PATCH(
   request: NextRequest,
   context: { params: { id: string } }
@@ -24,7 +142,7 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const userUpdates: Record<string, boolean> = {};
+    const userUpdates: Record<string, unknown> = {};
 
     if (typeof body.isSuspended === "boolean") {
       userUpdates.isSuspended = body.isSuspended;
@@ -34,6 +152,24 @@ export async function PATCH(
     }
     if (typeof body.isKycVerified === "boolean") {
       userUpdates.isKycVerified = body.isKycVerified;
+    }
+    if (typeof body.name === "string" && body.name.trim().length >= 2) {
+      userUpdates.name = body.name.trim();
+    }
+    if (typeof body.city === "string") {
+      userUpdates.city = body.city.trim() || null;
+    }
+    if (typeof body.area === "string") {
+      userUpdates.area = body.area.trim() || null;
+    }
+    if (typeof body.bio === "string") {
+      userUpdates.bio = body.bio.trim() || null;
+    }
+    if (typeof body.gender === "string" && ["male", "female", "non-binary", "other", ""].includes(body.gender.toLowerCase())) {
+      userUpdates.gender = body.gender.toLowerCase() || null;
+    }
+    if (typeof body.emergencyContact === "string") {
+      userUpdates.emergencyContact = body.emergencyContact.trim() || null;
     }
 
     const coinDelta =
@@ -87,6 +223,9 @@ export async function PATCH(
         },
         select: {
           id: true,
+          name: true,
+          city: true,
+          area: true,
           coinBalance: true,
           isSuspended: true,
           isSeeded: true,

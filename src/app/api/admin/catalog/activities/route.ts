@@ -106,3 +106,51 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  const auth = await requireAdminApi();
+  if (!auth.ok) return auth.response;
+
+  try {
+    const id = new URL(request.url).searchParams.get("id")?.trim() || "";
+    if (!id) {
+      return NextResponse.json({ success: false, error: "Activity ID is required." }, { status: 400 });
+    }
+
+    const existing = await prisma.activity.findUnique({
+      where: { id },
+      include: { _count: { select: { bookings: true } } },
+    });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: "Activity not found." }, { status: 404 });
+    }
+    if (existing._count.bookings > 0) {
+      return NextResponse.json(
+        { success: false, error: "Cannot delete an activity that already has bookings." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.activity.delete({ where: { id } });
+
+    await writeAdminAuditLog({
+      adminEmail: auth.session.email,
+      action: "ACTIVITY_DELETED",
+      targetType: "Activity",
+      targetId: id,
+      details: { title: existing.title },
+    });
+
+    revalidatePath("/admin/settings");
+    revalidatePath("/");
+    revalidatePath("/explore");
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("[ADMIN_ACTIVITY_DELETE_ERROR]", err);
+    return NextResponse.json(
+      { success: false, error: "Failed to delete activity." },
+      { status: 500 }
+    );
+  }
+}

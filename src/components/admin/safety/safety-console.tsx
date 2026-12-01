@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -18,14 +18,23 @@ import type { SafetyConsoleData } from "@/lib/admin/safety-queries";
 
 export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
   const router = useRouter();
+  const [alerts, setAlerts] = useState(data.alerts);
+  const [tickets, setTickets] = useState(data.tickets);
+  const [reviews, setReviews] = useState(data.reviews);
   const [tab, setTab] = useState<"alerts" | "tickets" | "reviews">("alerts");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
-  const activeAlertsCount = data.alerts.filter(
+  useEffect(() => {
+    setAlerts(data.alerts);
+    setTickets(data.tickets);
+    setReviews(data.reviews);
+  }, [data]);
+
+  const activeAlertsCount = alerts.filter(
     (a) => a.status === "ACTIVE" || a.status === "INVESTIGATING"
   ).length;
-  const openTicketsCount = data.tickets.filter((t) => t.status !== "RESOLVED").length;
+  const openTicketsCount = tickets.filter((t) => t.status !== "RESOLVED").length;
 
   async function updateAlert(id: string, status: "INVESTIGATING" | "RESOLVED" | "FALSE_ALARM") {
     setBusyId(id + status);
@@ -41,6 +50,7 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
         setBanner({ type: "err", msg: json.error || "Could not update alert." });
         return;
       }
+      setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
       setBanner({ type: "ok", msg: `SOS alert updated to ${status}.` });
       router.refresh();
     } catch {
@@ -64,7 +74,8 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
         setBanner({ type: "err", msg: json.error || "Could not update ticket." });
         return;
       }
-      setBanner({ type: "ok", msg: `Grievance ticket moved to ${status}.` });
+      setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+      setBanner({ type: "ok", msg: `Ticket updated to ${status}.` });
       router.refresh();
     } catch {
       setBanner({ type: "err", msg: "Network error updating ticket." });
@@ -85,9 +96,10 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
         setBanner({ type: "err", msg: json.error || "Could not delete review." });
         return;
       }
+      setReviews((prev) => prev.filter((r) => r.id !== id));
       setBanner({
         type: "ok",
-        msg: "Review removed and companion rating average recalculated.",
+        msg: "Review removed and host rating updated.",
       });
       router.refresh();
     } catch {
@@ -135,7 +147,7 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
               tab === "reviews" ? "bg-[#C6F432] text-[#141414] shadow-[1.5px_1.5px_0_#141414]" : "text-[#5C5954]"
             }`}
           >
-            Reviews ({data.reviews.length})
+            Reviews ({reviews.length})
           </button>
         </div>
       </div>
@@ -151,9 +163,9 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
         <StatCard
           label="Open Tickets"
           value={openTicketsCount}
-          sublabel={`${data.tickets.length} total`}
+          sublabel={`${tickets.length} total`}
         />
-        <StatCard label="All Reviews" value={data.reviews.length} />
+        <StatCard label="All Reviews" value={reviews.length} />
       </div>
 
       {banner && (
@@ -170,7 +182,7 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
 
       {tab === "alerts" && (
         <div className="rounded-2xl border-2 border-[#141414] bg-white shadow-[3px_3px_0_#141414]">
-          {data.alerts.length === 0 ? (
+          {alerts.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-12 text-center">
               <ShieldCheck className="h-8 w-8 text-[#16A34A]" />
               <p className="font-display text-base font-black text-[#141414]">No SOS Alerts Triggered</p>
@@ -178,7 +190,7 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
             </div>
           ) : (
             <div className="divide-y divide-[#141414]/15">
-              {data.alerts.map((a) => (
+              {alerts.map((a) => (
                 <div key={a.id} className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -244,14 +256,14 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
 
       {tab === "tickets" && (
         <div className="rounded-2xl border-2 border-[#141414] bg-white shadow-[3px_3px_0_#141414]">
-          {data.tickets.length === 0 ? (
+          {tickets.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-12 text-center">
               <MessageSquareText className="h-8 w-8 text-[#5C5954]" />
-              <p className="font-display text-base font-black text-[#141414]">No Grievance Tickets</p>
+              <p className="font-display text-base font-black text-[#141414]">No Help Tickets</p>
             </div>
           ) : (
             <div className="divide-y divide-[#141414]/15">
-              {data.tickets.map((t) => (
+              {tickets.map((t) => (
                 <div key={t.id} className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -300,14 +312,14 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
 
       {tab === "reviews" && (
         <div className="rounded-2xl border-2 border-[#141414] bg-white shadow-[3px_3px_0_#141414]">
-          {data.reviews.length === 0 ? (
+          {reviews.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-12 text-center">
               <Star className="h-8 w-8 text-[#5C5954]" />
               <p className="font-display text-base font-black text-[#141414]">No Reviews Posted Yet</p>
             </div>
           ) : (
             <div className="divide-y divide-[#141414]/15">
-              {data.reviews.map((r) => (
+              {reviews.map((r) => (
                 <div key={r.id} className="flex items-center justify-between gap-4 p-4">
                   <div>
                     <div className="flex items-center gap-2 text-xs font-bold text-[#141414]">

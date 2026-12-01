@@ -15,6 +15,7 @@ export interface OverviewMetrics {
   openTicketsCount: number;
   pendingApplicationsCount: number;
   activeHostsCount: number;
+  onlineHostsNowCount: number;
   genuineHostsCount: number;
   seededHostsCount: number;
   totalUsersCount: number;
@@ -76,6 +77,7 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
     openTicketsCount,
     pendingApplicationsCount,
     activeHostsCount,
+    onlineHostsNowCount,
     genuineHostsCount,
     seededHostsCount,
     totalUsersCount,
@@ -138,7 +140,16 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
       },
     }),
     prisma.companion.count({
-      where: { isAvailable: true },
+      where: { isAvailable: true, user: { isSuspended: false } },
+    }),
+    prisma.companion.count({
+      where: {
+        user: {
+          isSeeded: false,
+          isSuspended: false,
+          lastActiveAt: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+        },
+      },
     }),
     prisma.companion.count({
       where: { user: { isSeeded: false } },
@@ -243,6 +254,7 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
     openTicketsCount,
     pendingApplicationsCount,
     activeHostsCount,
+    onlineHostsNowCount,
     genuineHostsCount,
     seededHostsCount,
     totalUsersCount,

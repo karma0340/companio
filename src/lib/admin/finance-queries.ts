@@ -22,8 +22,21 @@ export interface AdminCashoutRow {
   hasFundAccount: boolean;
 }
 
+export interface AdminHostWalletRow {
+  userId: string;
+  companionId: string;
+  hostName: string;
+  cityName: string;
+  upiId: string | null;
+  walletBalance: number;
+  withdrawableBalance: number;
+  pendingSettlementBalance: number;
+  nextUnlockAt: string | null;
+}
+
 export interface PayoutsConsoleData {
   cashouts: AdminCashoutRow[];
+  hostWallets: AdminHostWalletRow[];
   razorpayXConfigured: boolean;
 }
 
@@ -72,30 +85,51 @@ export interface TransactionsLedgerData {
 }
 
 export async function getPayoutsConsoleData(): Promise<PayoutsConsoleData> {
-  const cashoutsRaw = await prisma.transaction.findMany({
-    where: { type: "WALLET_CASHOUT" },
-    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-    take: 150,
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          phone: true,
-          walletBalance: true,
-          companion: {
-            select: {
-              displayName: true,
-              upiId: true,
-              razorpayFundAccountId: true,
+  const [cashoutsRaw, walletHostsRaw] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { type: "WALLET_CASHOUT" },
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      take: 150,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            walletBalance: true,
+            companion: {
+              select: {
+                displayName: true,
+                upiId: true,
+                razorpayFundAccountId: true,
+              },
             },
           },
         },
       },
-    },
-  });
+    }),
+    prisma.companion.findMany({
+      where: {
+        user: { walletBalance: { gt: 0 } },
+      },
+      orderBy: { user: { walletBalance: "desc" } },
+      select: {
+        id: true,
+        userId: true,
+        displayName: true,
+        upiId: true,
+        city: { select: { name: true } },
+        user: { select: { walletBalance: true } },
+      },
+    }),
+  ]);
 
-  const uniqueUserIds = Array.from(new Set(cashoutsRaw.map((c) => c.userId)));
+  const uniqueUserIds = Array.from(
+    new Set([
+      ...cashoutsRaw.map((c) => c.userId),
+      ...walletHostsRaw.map((h) => h.userId),
+    ])
+  );
   const summaries = await Promise.all(
     uniqueUserIds.map(async (uid) => {
       const summary = await getHostWalletSummary(uid);
@@ -106,6 +140,20 @@ export async function getPayoutsConsoleData(): Promise<PayoutsConsoleData> {
 
   return {
     razorpayXConfigured: isRazorpayXConfigured(),
+    hostWallets: walletHostsRaw.map((h) => {
+      const s = summaryMap.get(h.userId);
+      return {
+        userId: h.userId,
+        companionId: h.id,
+        hostName: h.displayName,
+        cityName: h.city.name,
+        upiId: h.upiId,
+        walletBalance: Number(h.user.walletBalance),
+        withdrawableBalance: s?.withdrawableBalance ?? 0,
+        pendingSettlementBalance: s?.pendingSettlementBalance ?? 0,
+        nextUnlockAt: s?.nextUnlockAt ?? null,
+      };
+    }),
     cashouts: cashoutsRaw.map((c) => {
       const summary = summaryMap.get(c.userId);
       return {

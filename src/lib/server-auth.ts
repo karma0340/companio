@@ -96,6 +96,17 @@ export async function getInitialAuthSnapshot(): Promise<InitialAuthSnapshot> {
         };
       }
 
+      // Throttled live presence heartbeat (every 2 minutes) for genuine users & hosts
+      const lastSeenMs = dbUser.lastActiveAt ? new Date(dbUser.lastActiveAt).getTime() : 0;
+      if (Date.now() - lastSeenMs > 2 * 60 * 1000) {
+        prisma.user
+          .update({
+            where: { id: dbUser.id },
+            data: { lastActiveAt: new Date() },
+          })
+          .catch(() => {});
+      }
+
       const latestPass = dbUser.passes?.[0];
       const isPassValid =
         latestPass &&

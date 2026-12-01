@@ -34,6 +34,9 @@ export interface AdminBookingRow {
   razorpayPaymentId: string | null;
   status: string;
   escrowStatus: string;
+  verificationPin: string;
+  hostScore: number | null;
+  hostComment: string | null;
   pinVerifiedAt: string | null;
   sessionStartedAt: string | null;
   sessionEndedAt: string | null;
@@ -94,6 +97,9 @@ export async function getBookingsConsoleData(): Promise<AdminBookingRow[]> {
       razorpayPaymentId: b.razorpayPaymentId,
       status: b.status,
       escrowStatus: b.escrowStatus,
+      verificationPin: b.verificationPin,
+      hostScore: b.hostScore,
+      hostComment: b.hostComment,
       pinVerifiedAt: b.pinVerifiedAt ? b.pinVerifiedAt.toISOString() : null,
       sessionStartedAt: b.sessionStartedAt ? b.sessionStartedAt.toISOString() : null,
       sessionEndedAt: b.sessionEndedAt ? b.sessionEndedAt.toISOString() : null,

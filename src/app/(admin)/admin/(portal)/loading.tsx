@@ -18,7 +18,7 @@ export default function AdminPortalLoading() {
       </div>
 
       {/* 2-col Mobile / 4-col Desktop KPI Skeleton */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div
             key={i}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Eye, MessageSquareWarning, Search } from "lucide-react";
 import { StatCard } from "@/components/admin/shared/stat-card";
@@ -12,12 +12,17 @@ function formatInr(val: number): string {
   return `₹${Math.round(val).toLocaleString("en-IN")}`;
 }
 
-export function BookingsManager({ bookings }: { bookings: AdminBookingRow[] }) {
+export function BookingsManager({ bookings: initialBookings }: { bookings: AdminBookingRow[] }) {
   const router = useRouter();
+  const [bookings, setBookings] = useState<AdminBookingRow[]>(initialBookings);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [escrowFilter, setEscrowFilter] = useState("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBookings(initialBookings);
+  }, [initialBookings]);
 
   const selectedBooking = useMemo(
     () => bookings.find((b) => b.id === selectedId) || null,
@@ -59,7 +64,7 @@ export function BookingsManager({ bookings }: { bookings: AdminBookingRow[] }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="All Bookings" value={bookings.length} surface="white" />
         <StatCard
           label="Money on Hold"
@@ -263,7 +268,12 @@ export function BookingsManager({ bookings }: { bookings: AdminBookingRow[] }) {
       <BookingDetailDrawer
         booking={selectedBooking}
         onClose={() => setSelectedId(null)}
-        onActionDone={() => router.refresh()}
+        onActionDone={(updatedFields) => {
+          setBookings((prev) =>
+            prev.map((b) => (b.id === updatedFields.id ? { ...b, ...updatedFields } : b))
+          );
+          router.refresh();
+        }}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -17,10 +18,20 @@ export async function POST(req: NextRequest) {
     });
 
     if (companion) {
-      await prisma.companion.update({
-        where: { id: companion.id },
-        data: { isAvailable: isFreeToday },
-      });
+      await prisma.$transaction([
+        prisma.companion.update({
+          where: { id: companion.id },
+          data: { isAvailable: isFreeToday },
+        }),
+        prisma.user.update({
+          where: { id: session.userId },
+          data: { lastActiveAt: new Date() },
+        }),
+      ]);
+      revalidatePath("/");
+      revalidatePath("/explore");
+      revalidatePath("/admin/hosts");
+      revalidatePath("/admin");
     }
 
     return NextResponse.json({
