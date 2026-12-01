@@ -815,7 +815,7 @@ export function SafetyTrustSystem() {
                       backgroundColor: isRead ? '#C8F53C' : '#ffffff',
                     }}
                   >
-                    {isRead ? 'Got it ✓' : 'Mark as read'}
+                    {isRead ? 'Got it' : 'Mark as read'}
                   </button>
                 </div>
               );

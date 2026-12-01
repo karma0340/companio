@@ -44,3 +44,57 @@ export function getGenderMeta(gender?: string | null): {
     pillClass: "bg-[#E4F8C7] text-ink",
   };
 }
+
+export interface HostAvatarVisualTheme {
+  backdropClass: string;
+  tileBgClass: string;
+  accentDotClass: string;
+  iconIndex: number;
+}
+
+const AVATAR_THEMES = [
+  {
+    backdropClass: "from-[#E0F2FE] via-[#EDE9FE] to-[#FEF3C7]",
+    tileBgClass: "bg-sunny",
+    accentDotClass: "bg-[#7B5CF0]/20",
+  },
+  {
+    backdropClass: "from-[#FFE4EC] via-[#F3E8FF] to-[#FFF6D6]",
+    tileBgClass: "bg-[#FFD1EA]",
+    accentDotClass: "bg-[#FF7AC6]/25",
+  },
+  {
+    backdropClass: "from-[#DCFCE7] via-[#E0F2FE] to-[#FEF9C3]",
+    tileBgClass: "bg-[#C6F432]",
+    accentDotClass: "bg-[#34D399]/25",
+  },
+  {
+    backdropClass: "from-[#FFEDD5] via-[#FFE4E6] to-[#F3E8FF]",
+    tileBgClass: "bg-[#FFEDD5]",
+    accentDotClass: "bg-[#FB923C]/25",
+  },
+  {
+    backdropClass: "from-[#EDE9FE] via-[#E0E7FF] to-[#DCFCE7]",
+    tileBgClass: "bg-[#E5DEFF]",
+    accentDotClass: "bg-[#7B5CF0]/20",
+  },
+  {
+    backdropClass: "from-[#E0F2FE] via-[#CCFBF1] to-[#FEF3C7]",
+    tileBgClass: "bg-[#E0F2FE]",
+    accentDotClass: "bg-[#38BDF8]/25",
+  },
+];
+
+export function getHostAvatarTheme(name?: string | null, gender?: string | null): HostAvatarVisualTheme {
+  const seed = `${(name || "host").trim().toLowerCase()}:${(gender || "").trim().toLowerCase()}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  const idx = Math.abs(hash);
+  const palette = AVATAR_THEMES[idx % AVATAR_THEMES.length];
+  return {
+    ...palette,
+    iconIndex: idx,
+  };
+}

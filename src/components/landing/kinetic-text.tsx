@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 interface PhraseItem {
   text: string;
@@ -32,18 +31,12 @@ export function KineticText() {
 
   return (
     <span className="relative inline-flex items-center align-middle overflow-hidden py-1 px-1 max-w-full">
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={current.text}
-          initial={{ y: 24, opacity: 0, filter: 'blur(4px)', rotateX: -30 }}
-          animate={{ y: 0, opacity: 1, filter: 'blur(0px)', rotateX: 0 }}
-          exit={{ y: -24, opacity: 0, filter: 'blur(4px)', rotateX: 30 }}
-          transition={{ type: 'spring', stiffness: 380, damping: 26 }}
-          className={`inline-block whitespace-nowrap rounded-2xl border-brutal px-3 py-0.5 font-display font-black text-[0.85em] shadow-brutal-sm align-middle ${current.badgeBg}`}
-        >
-          {current.text}
-        </motion.span>
-      </AnimatePresence>
+      <span
+        key={current.text}
+        className={`inline-block whitespace-nowrap rounded-2xl border-brutal px-3 py-0.5 font-display font-black text-[0.85em] shadow-brutal-sm align-middle animate-in fade-in slide-in-from-bottom-2 duration-300 ${current.badgeBg}`}
+      >
+        {current.text}
+      </span>
     </span>
   );
 }

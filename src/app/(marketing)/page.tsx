@@ -15,7 +15,7 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default async function HomePage() {
-  const result = await getCompanionsPaginated({ page: 1, limit: 48 });
+  const result = await getCompanionsPaginated({ page: 1, limit: 16 });
   const initialCompanions = result.companions.map(mapApiCompanionToCard);
 
   return (

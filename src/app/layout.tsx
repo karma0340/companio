@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
-import Script from "next/script";
+import dynamic from "next/dynamic";
 import { Caveat, Outfit, Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import { AuthProvider } from "@/context/auth-context";
 import { ToastProvider } from "@/components/ui/toast";
-import { CelebrationOverlay } from "@/components/ui/celebration";
 import { ScrollManager } from "@/components/layout/scroll-manager";
-import { CompareTray } from "@/components/companion/compare-tray";
 import { getInitialAuthSnapshot } from "@/lib/server-auth";
 import { SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/seo";
 import "./globals.css";
+
+const CelebrationOverlay = dynamic(
+  () => import("@/components/ui/celebration").then((m) => m.CelebrationOverlay),
+  { ssr: false }
+);
+const CompareTray = dynamic(
+  () => import("@/components/companion/compare-tray").then((m) => m.CompareTray),
+  { ssr: false }
+);
 
 const caveat = Caveat({ subsets: ["latin"], variable: "--font-caveat", display: "swap" });
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "swap" });
@@ -153,7 +160,6 @@ export default async function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
         />
-        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
         <AuthProvider initialAuth={initialAuth}>
           <ToastProvider>
             <ScrollManager />

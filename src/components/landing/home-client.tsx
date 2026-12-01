@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import dynamic from 'next/dynamic';
 import {
   ShieldCheck,
   MapPin,
@@ -26,13 +26,29 @@ import { ACTIVITIES } from '@/lib/data/activities';
 import { CITIES } from '@/lib/data/cities';
 import { Companion } from '@/lib/types';
 import { CompanionCardSkeleton } from '@/components/companion/companion-card-skeleton';
-import { HowItWorksJourney } from '@/components/how-it-works/how-it-works-journey';
 import { KineticText } from '@/components/landing/kinetic-text';
 import { TiltCard } from '@/components/landing/tilt-card';
-import { SafetyBento } from '@/components/landing/safety-bento';
-import { HostEarningsCalculator } from '@/components/landing/host-earnings-calculator';
-import { ActivityCarousel } from '@/components/landing/activity-carousel';
-import { TopRatedCarousel } from '@/components/landing/top-rated-carousel';
+
+const ActivityCarousel = dynamic(
+  () => import('@/components/landing/activity-carousel').then((m) => m.ActivityCarousel),
+  { ssr: true }
+);
+const HowItWorksJourney = dynamic(
+  () => import('@/components/how-it-works/how-it-works-journey').then((m) => m.HowItWorksJourney),
+  { ssr: true }
+);
+const TopRatedCarousel = dynamic(
+  () => import('@/components/landing/top-rated-carousel').then((m) => m.TopRatedCarousel),
+  { ssr: true }
+);
+const SafetyBento = dynamic(
+  () => import('@/components/landing/safety-bento').then((m) => m.SafetyBento),
+  { ssr: true }
+);
+const HostEarningsCalculator = dynamic(
+  () => import('@/components/landing/host-earnings-calculator').then((m) => m.HostEarningsCalculator),
+  { ssr: true }
+);
 
 interface HomeClientProps {
   initialCompanions: Companion[];
@@ -119,25 +135,15 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
               <div className="lg:col-span-7 space-y-5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <motion.div
-                    initial={{ rotate: -3, scale: 0.95 }}
-                    animate={{ rotate: [-3, -1, -3] }}
-                    transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }}
-                    className="inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-lime px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs"
-                  >
+                  <div className="inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-lime px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs -rotate-2">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>The Anti-Dating App</span>
-                  </motion.div>
+                  </div>
 
-                  <motion.div
-                    initial={{ rotate: 2, scale: 0.95 }}
-                    animate={{ rotate: [2, 4, 2] }}
-                    transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut' }}
-                    className="inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-sunny px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs"
-                  >
+                  <div className="inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-sunny px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs rotate-2">
                     <ShieldCheck className="h-3.5 w-3.5 text-pink-700" />
                     <span>100% Platonic Only</span>
-                  </motion.div>
+                  </div>
 
                   <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-paper-deep px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs">
                     <StatusPulse size="xs" status="active" />
@@ -221,29 +227,9 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
 
               <div className="lg:col-span-5 relative flex justify-center pt-4 lg:pt-0">
                 <div className="relative w-full max-w-sm">
-                  <motion.div
-                    animate={{
-                      rotate: [-3, -4.5, -3],
-                      y: [0, 4, 0],
-                    }}
-                    transition={{
-                      duration: 5,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                    }}
-                    className="absolute inset-0 rounded-2xl border-brutal bg-pink translate-x-2 translate-y-3 shadow-brutal pointer-events-none"
-                  />
+                  <div className="absolute inset-0 rounded-2xl border-brutal bg-pink translate-x-2 translate-y-3 -rotate-3 shadow-brutal pointer-events-none" />
 
-                  <motion.div
-                    animate={{
-                      y: [0, -8, 0],
-                    }}
-                    transition={{
-                      duration: 4.5,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                    }}
-                  >
+                  <div>
                     <TiltCard maxTilt={6}>
                       {!featured ? (
                         <div className="relative rounded-2xl border-brutal bg-white p-5 shadow-brutal-lg rotate-1 space-y-4">
@@ -334,7 +320,7 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
                         </Link>
                       )}
                     </TiltCard>
-                  </motion.div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -405,7 +391,7 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
                       <TiltCard maxTilt={4}>
                         <CompanionCard
                           companion={comp}
-                          priority={idx < 4}
+                          priority={idx < 2}
                         />
                       </TiltCard>
                     </div>
