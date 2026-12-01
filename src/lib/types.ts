@@ -61,7 +61,6 @@ export interface Companion {
   tagline: string;
   about: string;
   avatarUrl: string;
-  blurredAvatarUrl?: string;
   languages: string[];
   hourlyRate: number; // in INR
   verifiedId: boolean;

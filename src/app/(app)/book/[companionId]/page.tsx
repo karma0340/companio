@@ -21,7 +21,6 @@ import {
   X,
   Loader2,
   CreditCard,
-  User,
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
@@ -437,8 +436,13 @@ export default function BookPage({ params }: BookPageProps) {
         {/* Companion Micro Subheader */}
         <div className="flex flex-col items-center justify-center text-center space-y-2 mb-8">
           <div className="flex items-center gap-2">
-            <div className="relative h-9 w-9 rounded-full overflow-hidden border-2 border-ink bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 flex items-center justify-center shrink-0">
-              <User className="h-5 w-5 text-ink/70" />
+            <div className="relative h-9 w-9 rounded-full overflow-hidden border-2 border-ink">
+              <Image
+                src={companion.avatarUrl}
+                alt={companion.name}
+                fill
+                className="object-cover"
+              />
             </div>
             <span className="font-display text-sm font-black text-ink">
               {companion.name} · ₹{companion.hourlyRate}/h
@@ -788,8 +792,13 @@ export default function BookPage({ params }: BookPageProps) {
             {/* Meetup Summary Card */}
             <div className="rounded-3xl border-3 border-ink bg-white p-5 sm:p-6 shadow-brutal space-y-4">
               <div className="flex items-center gap-3 border-b-2 border-ink/10 pb-4">
-                <div className="relative h-12 w-12 rounded-full overflow-hidden border-2 border-ink bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 flex items-center justify-center shrink-0">
-                  <User className="h-6 w-6 text-ink/70" />
+                <div className="relative h-12 w-12 rounded-full overflow-hidden border-2 border-ink">
+                  <Image
+                    src={companion.avatarUrl}
+                    alt={companion.name}
+                    fill
+                    className="object-cover"
+                  />
                 </div>
                 <div>
                   <h3 className="font-display text-base font-black text-ink">
