@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  User,
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
@@ -275,12 +274,15 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
                             </div>
 
                             <div className="flex gap-4 items-center">
-                              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border-brutal bg-gradient-to-br from-amber-200 via-rose-200 to-purple-200 shadow-brutal-xs flex items-center justify-center">
-                                <div className="absolute -top-4 -left-4 w-16 h-16 rounded-full bg-rose-400/40 blur-lg" />
-                                <div className="absolute -bottom-4 -right-4 w-16 h-16 rounded-full bg-purple-400/40 blur-lg" />
-                                <div className="relative z-10 w-10 h-10 rounded-xl border border-ink/20 bg-white/40 backdrop-blur-md shadow-brutal-xs flex items-center justify-center">
-                                  <User className="w-5 h-5 text-ink/70" />
-                                </div>
+                              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border-brutal bg-paper-deep">
+                                <Image
+                                  src={featured.avatarUrl}
+                                  alt={featured.name}
+                                  fill
+                                  priority
+                                  sizes="80px"
+                                  className="object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
                               </div>
                               <div>
                                 <h3 className="font-display text-2xl font-black text-ink group-hover:text-lavender transition-colors">
