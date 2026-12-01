@@ -92,10 +92,10 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
       <div className="flex flex-col justify-between gap-3 rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414] md:flex-row md:items-center">
         <div>
           <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
-            Hosts & Applications
+            Hosts
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
-            Manage companion profiles, pricing, payout UPI IDs, and KYC onboarding.
+            Edit host profiles, hourly rates, UPI IDs, and review new applications.
           </p>
         </div>
 
@@ -107,7 +107,7 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
               tab === "hosts" ? "bg-[#C6F432] text-[#141414] shadow-[1.5px_1.5px_0_#141414]" : "text-[#5C5954]"
             }`}
           >
-            Hosts ({data.hosts.length})
+            All Hosts ({data.hosts.length})
           </button>
           <button
             type="button"
@@ -118,23 +118,23 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
                 : "text-[#5C5954]"
             }`}
           >
-            Apps ({pendingApps.length} Pending)
+            New Requests ({pendingApps.length})
           </button>
         </div>
       </div>
 
       {/* KPI Strip: 2-column compact on small devices, 4-col on xl */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Total Hosts" value={data.hosts.length} surface="white" />
+        <StatCard label="All Hosts" value={data.hosts.length} surface="white" />
         <StatCard
-          label="Genuine Hosts"
+          label="Real Hosts"
           value={genuineCount}
-          sublabel={`${data.hosts.length - genuineCount} managed`}
+          sublabel={`${data.hosts.length - genuineCount} demo`}
           surface="lime"
         />
-        <StatCard label="Available Live" value={activeCount} badgeText="LIVE" badgeTone="green" />
+        <StatCard label="Online Now" value={activeCount} badgeText="LIVE" badgeTone="green" />
         <StatCard
-          label="Pending Apps"
+          label="New Requests"
           value={pendingApps.length}
           badgeText={pendingApps.length > 0 ? "REVIEW" : "CLEAR"}
           badgeTone={pendingApps.length > 0 ? "amber" : "green"}
@@ -168,7 +168,7 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
                       segment === s ? "bg-[#141414] text-white" : "text-[#5C5954]"
                     }`}
                   >
-                    {s === "all" ? "All" : s === "genuine" ? "Genuine" : "Managed"}
+                    {s === "all" ? "All" : s === "genuine" ? "Real" : "Demo"}
                   </button>
                 ))}
               </div>

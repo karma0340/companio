@@ -13,7 +13,7 @@ export default function AdminPortalLoading() {
         </div>
         <div className="inline-flex items-center gap-2 self-start sm:self-auto rounded-xl border-2 border-[#141414] bg-[#C6F432] px-3.5 py-2 text-xs font-black text-[#141414] shadow-[2px_2px_0_#141414]">
           <Loader2 className="h-4 w-4 animate-spin" />
-          <span>Loading Live Data...</span>
+          <span>Loading...</span>
         </div>
       </div>
 

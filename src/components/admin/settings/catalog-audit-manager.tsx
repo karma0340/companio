@@ -69,10 +69,10 @@ export function CatalogAuditManager({ data }: { data: SettingsConsoleData }) {
       <div className="flex flex-col justify-between gap-3 rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414] md:flex-row md:items-center">
         <div>
           <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
-            Catalog & Admin Audit Log
+            Settings & Logs
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
-            Manage active city hubs, social activity categories, and inspect operator action logs.
+            View cities, manage activities, and check admin logs.
           </p>
         </div>
 
@@ -102,7 +102,7 @@ export function CatalogAuditManager({ data }: { data: SettingsConsoleData }) {
               tab === "audit" ? "bg-[#141414] text-white" : "text-[#5C5954]"
             }`}
           >
-            Audit ({data.auditLogs.length})
+            Logs ({data.auditLogs.length})
           </button>
         </div>
       </div>
@@ -124,7 +124,7 @@ export function CatalogAuditManager({ data }: { data: SettingsConsoleData }) {
           <div className="rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-[#FFF8EE] px-4 py-3 text-xs font-semibold text-[#141414] flex items-center gap-2">
             <MapPin className="h-4 w-4 shrink-0" />
             <span>
-              Cities are created automatically in PostgreSQL whenever members or hosts auto-detect or enter their city during onboarding or profile setup.
+              Cities are added automatically when users detect or enter their city.
             </span>
           </div>
 

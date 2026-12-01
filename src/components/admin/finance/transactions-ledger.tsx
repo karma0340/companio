@@ -38,10 +38,10 @@ export function TransactionsLedger({ data }: { data: TransactionsLedgerData }) {
       <div className="flex flex-col justify-between gap-3 rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414] md:flex-row md:items-center">
         <div>
           <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
-            Transactions, Passes & Coins
+            Payments & Passes
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
-            Financial ledger covering Razorpay deposits, host payouts, membership passes, and coin grants.
+            All payments, passes, and coin history.
           </p>
         </div>
 
@@ -56,7 +56,7 @@ export function TransactionsLedger({ data }: { data: TransactionsLedgerData }) {
               }`}
             >
               {t === "transactions"
-                ? `Transactions (${data.transactions.length})`
+                ? `Payments (${data.transactions.length})`
                 : t === "passes"
                 ? `Passes (${data.passes.length})`
                 : `Coins (${data.coinTxs.length})`}
@@ -66,10 +66,10 @@ export function TransactionsLedger({ data }: { data: TransactionsLedgerData }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Payment Ledger Entries" value={data.transactions.length} />
-        <StatCard label="Active Access Passes" value={data.passes.filter((p) => p.status === "ACTIVE").length} surface="lime" />
-        <StatCard label="Access Pass Revenue" value={formatInr(activePassTotal)} surface="sunny" />
-        <StatCard label="Chat Unlocks Purchased" value={data.chatUnlocksCount} surface="lavender" />
+        <StatCard label="Total Payments" value={data.transactions.length} />
+        <StatCard label="Active Passes" value={data.passes.filter((p) => p.status === "ACTIVE").length} surface="lime" />
+        <StatCard label="Pass Sales" value={formatInr(activePassTotal)} surface="sunny" />
+        <StatCard label="Chat Unlocks" value={data.chatUnlocksCount} surface="lavender" />
       </div>
 
       {tab === "transactions" && (

@@ -65,46 +65,46 @@ export function PayoutsManager({ data }: { data: PayoutsConsoleData }) {
       <div className="flex flex-col justify-between gap-3 rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414] md:flex-row md:items-center">
         <div>
           <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
-            Host Payouts & T+2 Queue
+            Payouts
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
-            Review 48-hour T+2 escrow holds, settle manual UPI cashouts with UTR, or dispatch via RazorpayX.
+            Send UPI payouts to hosts after the 48-hour hold.
           </p>
         </div>
 
         <StatusBadge
           status={data.razorpayXConfigured ? "ACTIVE" : "PENDING"}
           label={
-            data.razorpayXConfigured ? "RazorpayX Live Ready" : "Manual UPI Settlement Mode"
+            data.razorpayXConfigured ? "Auto UPI Ready" : "Manual UPI Mode"
           }
         />
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
-          label="Pending Cashouts"
+          label="Waiting Payouts"
           value={formatInr(pendingTotal)}
-          sublabel={`${pendingCount} awaiting settlement`}
+          sublabel={`${pendingCount} waiting`}
           surface="sunny"
-          badgeText="QUEUE"
+          badgeText="PENDING"
           badgeTone="amber"
         />
         <StatCard
-          label="Settled Total"
+          label="Paid Out"
           value={formatInr(settledTotal)}
           surface="lime"
           badgeText="PAID"
           badgeTone="green"
         />
         <StatCard
-          label="Total Withdrawal Requests"
+          label="All Requests"
           value={data.cashouts.length}
           surface="white"
         />
         <StatCard
-          label="T+2 Hold Policy"
+          label="Hold Time"
           value="48 Hours"
-          sublabel="Enforced in host wallet withdrawable rule"
+          sublabel="Before host can withdraw"
           surface="lavender"
         />
       </div>

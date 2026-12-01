@@ -46,13 +46,13 @@ export function AdminLoginForm({ accessKey }: { accessKey: string }) {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-[#FFD23F] px-3 py-1 text-[11px] font-black uppercase text-ink shadow-[2px_2px_0_#141414]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Restricted Operations Console</span>
+            <span>Admin Access</span>
           </div>
           <h1 className="font-display text-2xl font-black text-ink">
-            Meetzy Club Admin Sign-In
+            Meetzy Admin Login
           </h1>
           <p className="text-xs font-medium text-ink-soft">
-            Authenticate with your official admin credentials to access platform controls, payouts, and safety alerts.
+            Sign in with your admin email and password to manage Meetzy Club.
           </p>
         </div>
 

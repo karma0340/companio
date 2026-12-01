@@ -136,10 +136,10 @@ export function BookingDetailDrawer({
         {/* Admin Override Controls */}
         <div className="rounded-2xl border-2 border-[#141414] bg-white p-4 shadow-[2px_2px_0_#141414]">
           <h4 className="font-display text-sm font-black text-[#141414]">
-            Escrow & Settlement Overrides
+            Booking Actions
           </h4>
           <p className="mt-0.5 text-xs text-[#5C5954]">
-            All overrides update wallet/refund ledgers atomically and write an audit entry.
+            Update booking status or refund the member.
           </p>
 
           {feedback && (
@@ -158,7 +158,7 @@ export function BookingDetailDrawer({
             type="text"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Optional audit note / dispute reason..."
+            placeholder="Optional note or reason..."
             className="mt-3 w-full rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-3 py-2 text-xs font-semibold focus:bg-white focus:outline-none"
           />
 
@@ -175,7 +175,7 @@ export function BookingDetailDrawer({
                 ) : (
                   <CheckCircle2 className="h-3.5 w-3.5" />
                 )}
-                Complete & Release Escrow
+                Mark Done & Pay Host
               </button>
             )}
 
@@ -192,7 +192,7 @@ export function BookingDetailDrawer({
                   ) : (
                     <RotateCcw className="h-3.5 w-3.5" />
                   )}
-                  Cancel & 100% Refund
+                  Cancel & Full Refund
                 </button>
 
                 <button
@@ -215,7 +215,7 @@ export function BookingDetailDrawer({
                 className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#141414] bg-white px-3 py-2 text-xs font-extrabold text-[#141414] disabled:opacity-50"
               >
                 <AlertOctagon className="h-3.5 w-3.5" />
-                Flag Disputed
+                Mark Issue
               </button>
             )}
           </div>
@@ -225,7 +225,7 @@ export function BookingDetailDrawer({
         <div className="rounded-2xl border-2 border-[#141414] bg-white p-4 shadow-[2px_2px_0_#141414]">
           <div className="flex items-center justify-between">
             <h4 className="font-display text-sm font-black text-[#141414]">
-              In-Booking Chat Audit ({booking.chatCount})
+              Chat History ({booking.chatCount})
             </h4>
             {booking.redactedChatCount > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full border border-[#141414] bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-black text-[#9F1239]">

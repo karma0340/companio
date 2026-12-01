@@ -52,33 +52,33 @@ export function BookingsManager({ bookings }: { bookings: AdminBookingRow[] }) {
     <div className="space-y-4 sm:space-y-6">
       <div className="rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414]">
         <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
-          Bookings & Escrow Console
+          Bookings
         </h1>
         <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
-          Inspect real bookings, audit redacted PII chat flags, force-complete sessions, or issue Razorpay/Wallet refunds.
+          View bookings, check flagged chats, mark sessions done, or refund payments.
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Real Bookings" value={bookings.length} surface="white" />
+        <StatCard label="All Bookings" value={bookings.length} surface="white" />
         <StatCard
-          label="Escrow Held Total"
+          label="Money on Hold"
           value={formatInr(escrowHeldTotal)}
           surface="sunny"
-          badgeText="HELD"
+          badgeText="HOLD"
           badgeTone="amber"
         />
         <StatCard
-          label="Host Escrow Released"
+          label="Paid to Hosts"
           value={formatInr(releasedHostTotal)}
           surface="lime"
-          badgeText="SETTLED"
+          badgeText="PAID"
           badgeTone="green"
         />
         <StatCard
-          label="Redacted Chat Messages"
+          label="Flagged Chats"
           value={redactedChatsTotal}
-          badgeText={redactedChatsTotal > 0 ? "MODERATION" : "CLEAN"}
+          badgeText={redactedChatsTotal > 0 ? "CHECK" : "CLEAN"}
           badgeTone={redactedChatsTotal > 0 ? "rose" : "green"}
         />
       </div>

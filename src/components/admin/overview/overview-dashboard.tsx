@@ -35,13 +35,13 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#141414] bg-[#FFD23F] px-2.5 py-0.5 text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-[#141414]">
             <ShieldCheck className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={2.5} />
-            Operations Cockpit
+            Overview
           </div>
           <h1 className="mt-1.5 sm:mt-2 font-display text-lg sm:text-2xl font-black tracking-tight text-[#141414]">
-            Meetzy Club Control Center
+            Dashboard
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
-            Live overview across bookings escrow, host onboarding, UPI payouts, and safety moderation.
+            Quick view of bookings, hosts, payouts, and safety alerts.
           </p>
         </div>
 
@@ -51,7 +51,7 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
             className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#141414] bg-white px-3 py-1.5 sm:py-2 text-xs font-extrabold text-[#141414] shadow-[2px_2px_0_#141414] whitespace-nowrap"
           >
             <UserCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={2.2} />
-            Apps ({metrics.pendingApplicationsCount})
+            New Hosts ({metrics.pendingApplicationsCount})
           </Link>
           <Link
             href="/admin/payouts"
@@ -66,32 +66,32 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
-          label="Gross Booking Volume"
+          label="Total Sales"
           value={formatInr(metrics.totalGmv)}
-          sublabel={`${metrics.totalBookingsCount} real bookings (${metrics.completedMeetupsCount} completed)`}
-          badgeText="GMV"
+          sublabel={`${metrics.totalBookingsCount} bookings (${metrics.completedMeetupsCount} done)`}
+          badgeText="ALL"
           badgeTone="green"
           surface="lime"
         />
         <StatCard
-          label="Platform Fee + Passes"
+          label="App Earnings"
           value={formatInr(metrics.platformRevenue30Pct + metrics.passRevenue)}
           sublabel={`Fee: ${formatInr(metrics.platformRevenue30Pct)} | Passes: ${formatInr(metrics.passRevenue)}`}
-          badgeText="REVENUE"
+          badgeText="INCOME"
           badgeTone="indigo"
         />
         <StatCard
-          label="Escrow Currently Held"
+          label="Money on Hold"
           value={formatInr(metrics.escrowHeldAmount)}
-          sublabel={`${metrics.escrowHeldCount} active escrow holds | ${metrics.pendingBookingsCount} pending host`}
-          badgeText="ESCROW"
+          sublabel={`${metrics.escrowHeldCount} active | ${metrics.pendingBookingsCount} waiting`}
+          badgeText="HOLD"
           badgeTone="amber"
           surface="sunny"
         />
         <StatCard
-          label="Pending Cashouts Queue"
+          label="Payout Requests"
           value={formatInr(metrics.pendingPayoutsAmount)}
-          sublabel={`${metrics.pendingPayoutsCount} host withdrawal requests awaiting release`}
+          sublabel={`${metrics.pendingPayoutsCount} hosts waiting`}
           badgeText={metrics.activeSafetyAlertsCount > 0 ? `${metrics.activeSafetyAlertsCount} SOS` : "PAYOUTS"}
           badgeTone={metrics.activeSafetyAlertsCount > 0 ? "rose" : "neutral"}
         />
@@ -104,10 +104,10 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
           <div className="rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414]">
             <div className="mb-3">
               <h3 className="font-display text-base font-black text-[#141414]">
-                14-Day Booking Volume (INR)
+                Last 14 Days Bookings
               </h3>
               <p className="text-xs font-medium text-[#5C5954]">
-                Daily gross booking value excluding seeded fixtures
+                Daily booking value
               </p>
             </div>
             <RevenueChart points={metrics.revenueChartPoints} />
@@ -118,10 +118,10 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
             <div className="flex items-center justify-between border-b-2 border-[#141414] px-5 py-4">
               <div>
                 <h3 className="font-display text-base font-black text-[#141414]">
-                  Recent Real Bookings
+                  Recent Bookings
                 </h3>
                 <p className="text-xs font-medium text-[#5C5954]">
-                  Latest member-to-host bookings and current escrow states
+                  Latest bookings and payment status
                 </p>
               </div>
               <Link
@@ -227,10 +227,10 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
           {/* Attention Queue */}
           <div className="rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414]">
             <h3 className="font-display text-base font-black text-[#141414]">
-              Operational Queue
+              Need Action
             </h3>
             <p className="mt-0.5 text-xs font-medium text-[#5C5954]">
-              Items requiring operator review or settlement
+              Items waiting for your review
             </p>
 
             <div className="mt-4 space-y-2.5">
@@ -242,7 +242,7 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
               >
                 <span className="flex items-center gap-2 text-xs font-extrabold text-[#141414]">
                   <AlertTriangle className="h-4 w-4 text-[#E11D48]" />
-                  Active SOS Alerts
+                  SOS Alerts
                 </span>
                 <span className="rounded-lg border border-[#141414] bg-white px-2 py-0.5 text-xs font-black tabular-nums">
                   {metrics.activeSafetyAlertsCount}
@@ -255,7 +255,7 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
               >
                 <span className="flex items-center gap-2 text-xs font-extrabold text-[#141414]">
                   <CheckCircle2 className="h-4 w-4 text-[#D97706]" />
-                  Open Grievance Tickets
+                  Help Tickets
                 </span>
                 <span className="rounded-lg border border-[#141414] bg-white px-2 py-0.5 text-xs font-black tabular-nums">
                   {metrics.openTicketsCount}
@@ -268,7 +268,7 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
               >
                 <span className="flex items-center gap-2 text-xs font-extrabold text-[#141414]">
                   <UserCheck className="h-4 w-4 text-[#141414]" />
-                  Pending Host Applications
+                  New Host Requests
                 </span>
                 <span className="rounded-lg border border-[#141414] bg-white px-2 py-0.5 text-xs font-black tabular-nums">
                   {metrics.pendingApplicationsCount}
@@ -281,7 +281,7 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
               >
                 <span className="flex items-center gap-2 text-xs font-extrabold text-[#141414]">
                   <Users className="h-4 w-4 text-[#4338CA]" />
-                  Platform Accounts
+                  All Users
                 </span>
                 <span className="rounded-lg border border-[#141414] bg-white px-2 py-0.5 text-xs font-black tabular-nums">
                   {metrics.totalUsersCount}
@@ -290,8 +290,8 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
             </div>
 
             <div className="mt-4 rounded-xl border-2 border-dashed border-[#141414]/40 bg-[#FFF8EE] px-3.5 py-2.5 text-xs font-semibold text-[#5C5954]">
-              Hosts Inventory: <strong className="text-[#141414]">{metrics.activeHostsCount} active</strong>{" "}
-              ({metrics.genuineHostsCount} genuine / {metrics.seededHostsCount} managed)
+              Hosts: <strong className="text-[#141414]">{metrics.activeHostsCount} active</strong>{" "}
+              ({metrics.genuineHostsCount} real / {metrics.seededHostsCount} demo)
             </div>
           </div>
 
@@ -299,19 +299,19 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
           <div className="rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414]">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-black text-[#141414]">
-                Pending UPI Cashouts
+                Payout Requests
               </h3>
               <Link
                 href="/admin/payouts"
                 className="text-xs font-black text-[#141414] underline"
               >
-                Open Payouts
+                View All
               </Link>
             </div>
 
             {metrics.pendingCashouts.length === 0 ? (
               <p className="mt-3 text-xs font-medium text-[#5C5954]">
-                Zero pending withdrawal requests right now.
+                No pending payout requests.
               </p>
             ) : (
               <div className="mt-3 space-y-2">
@@ -335,15 +335,15 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
             )}
           </div>
 
-          {/* City Hubs Breakdown */}
+          {/* Cities Breakdown */}
           <div className="rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414]">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-1.5 font-display text-base font-black text-[#141414]">
                 <MapPin className="h-4 w-4" />
-                City Hubs
+                Top Cities
               </h3>
               <Link href="/admin/settings" className="text-xs font-black text-[#141414] underline">
-                Manage
+                View All
               </Link>
             </div>
 

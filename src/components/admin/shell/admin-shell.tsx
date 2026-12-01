@@ -76,26 +76,26 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
 
   const navGroups = [
     {
-      label: 'Operations',
+      label: 'Main',
       items: [
-        { href: '/admin', label: 'Overview Cockpit', icon: LayoutDashboard, badge: null },
+        { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, badge: null },
         {
           href: '/admin/hosts',
-          label: 'Hosts & Applications',
+          label: 'Hosts',
           icon: Users,
-          badge: counts.pendingApplicationsCount > 0 ? `${counts.pendingApplicationsCount} Pending` : String(counts.hostsCount),
+          badge: counts.pendingApplicationsCount > 0 ? `${counts.pendingApplicationsCount} New` : String(counts.hostsCount),
           alert: counts.pendingApplicationsCount > 0,
         },
         {
           href: '/admin/bookings',
-          label: 'Bookings & Escrow',
+          label: 'Bookings',
           icon: CalendarClock,
           badge: String(counts.pendingBookingsCount),
           alert: counts.pendingBookingsCount > 0,
         },
         {
           href: '/admin/payouts',
-          label: 'Host Payouts (T+2)',
+          label: 'Payouts',
           icon: Wallet,
           badge: String(counts.pendingPayoutsCount),
           alert: counts.pendingPayoutsCount > 0,
@@ -103,18 +103,18 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
       ],
     },
     {
-      label: 'Trust & Ledger',
+      label: 'More',
       items: [
-        { href: '/admin/transactions', label: 'Transactions & Passes', icon: Receipt, badge: null },
+        { href: '/admin/transactions', label: 'Payments', icon: Receipt, badge: null },
         {
           href: '/admin/safety',
-          label: 'Safety SOS & Tickets',
+          label: 'Safety & Help',
           icon: ShieldAlert,
           badge: String(counts.activeSosCount + counts.openTicketsCount),
           alert: counts.activeSosCount > 0 || counts.openTicketsCount > 0,
         },
-        { href: '/admin/users', label: 'Users & Coins', icon: UserCog, badge: String(counts.usersCount) },
-        { href: '/admin/settings', label: 'Cities, Activities & Audit', icon: Settings, badge: null },
+        { href: '/admin/users', label: 'Users', icon: UserCog, badge: String(counts.usersCount) },
+        { href: '/admin/settings', label: 'Settings', icon: Settings, badge: null },
       ],
     },
   ];
@@ -139,7 +139,7 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
           </div>
           <div className="min-w-0">
             <div className="font-display text-sm font-black text-ink leading-tight">Meetzy Club</div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-ink/70">Admin Console</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-ink/70">Admin</div>
           </div>
         </div>
 
@@ -205,7 +205,7 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-black text-ink truncate">{adminEmail}</div>
-            <div className="text-[10px] font-bold text-ink-muted">Operator Admin</div>
+            <div className="text-[10px] font-bold text-ink-muted">Admin</div>
           </div>
         </div>
 
@@ -216,7 +216,7 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
           className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-ink bg-white px-3 py-2 text-xs font-black text-rose-700 hover:bg-rose-50 transition cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5" />
-          <span>{loggingOut ? 'Signing Out...' : 'Sign Out Admin'}</span>
+          <span>{loggingOut ? 'Logging Out...' : 'Log Out'}</span>
         </button>
       </div>
     </div>
@@ -259,8 +259,7 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
               <Menu className="h-4 w-4" />
             </button>
             <span className="font-display text-xs sm:text-sm font-black text-ink truncate">
-              <span className="sm:hidden">Meetzy Admin</span>
-              <span className="hidden sm:inline">Meetzy Club Operations Control</span>
+              Meetzy Admin
             </span>
           </div>
 
@@ -273,17 +272,17 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
                 setTimeout(() => setRefreshing(false), 750);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border-2 border-ink bg-white px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-ink shadow-[2px_2px_0_#141414] hover:bg-paper cursor-pointer whitespace-nowrap"
-              aria-label="Refresh live data"
+              aria-label="Refresh"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh Live Data</span>
+              <span className="hidden sm:inline">Refresh</span>
             </button>
             <Link
               href="/"
               target="_blank"
               className="inline-flex items-center rounded-lg border-2 border-ink bg-[#C6F432] px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-black text-ink shadow-[2px_2px_0_#141414] whitespace-nowrap"
             >
-              Live Site
+              View Site
             </Link>
           </div>
         </header>
@@ -303,7 +302,7 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
             <div className="fixed inset-x-0 bottom-5 z-40 flex justify-center pointer-events-none px-4">
               <div className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-[#FFD23F] px-4 py-2 text-xs font-black text-ink shadow-[3px_3px_0_#141414]">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Loading page data...</span>
+                <span>Loading...</span>
               </div>
             </div>
           )}

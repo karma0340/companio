@@ -67,17 +67,17 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
     <div className="space-y-4 sm:space-y-6">
       <div className="rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414]">
         <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
-          Users & Accounts Directory
+          Users
         </h1>
         <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
-          Search members and hosts, adjust coin balances with ledger entries, or suspend problematic accounts.
+          View users, update coins, or block accounts.
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Total Accounts" value={users.length} />
+        <StatCard label="All Users" value={users.length} />
         <StatCard
-          label="Genuine Signups"
+          label="Real Users"
           value={users.filter((u) => !u.isSeeded).length}
           surface="lime"
         />
@@ -87,7 +87,7 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
           surface="sunny"
         />
         <StatCard
-          label="Suspended Accounts"
+          label="Blocked"
           value={users.filter((u) => u.isSuspended).length}
           badgeTone="rose"
         />
@@ -289,7 +289,7 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
                   ) : (
                     <ShieldBan className="h-4 w-4" />
                   )}
-                  {selectedUser.isSuspended ? "Lift Account Suspension" : "Suspend Account"}
+                  {selectedUser.isSuspended ? "Unblock User" : "Block User"}
                 </button>
 
                 <button
@@ -299,12 +299,12 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
                     patchUser(
                       selectedUser.id,
                       { isSeeded: !selectedUser.isSeeded },
-                      `Updated seeded flag for ${selectedUser.name}.`
+                      `Updated account type for ${selectedUser.name}.`
                     )
                   }
                   className="rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-3.5 py-2 text-xs font-bold"
                 >
-                  {selectedUser.isSeeded ? "Mark Genuine Account" : "Mark Managed/Seeded"}
+                  {selectedUser.isSeeded ? "Mark Real User" : "Mark Demo User"}
                 </button>
               </div>
             </div>
@@ -312,10 +312,10 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
             <div className="rounded-2xl border-2 border-[#141414] bg-white p-4">
               <h4 className="flex items-center gap-1.5 font-display text-sm font-black text-[#141414]">
                 <Coins className="h-4 w-4" />
-                Manual Coin Balance Adjustment
+                Update Coins
               </h4>
               <p className="mt-0.5 text-xs text-[#5C5954]">
-                Current balance: <strong className="font-mono">{selectedUser.coinBalance}</strong> coins. Use negative values to deduct.
+                Current balance: <strong className="font-mono">{selectedUser.coinBalance}</strong> coins. Use minus to remove coins.
               </p>
 
               <div className="mt-3 space-y-3">
@@ -329,7 +329,7 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
                   type="text"
                   value={coinNote}
                   onChange={(e) => setCoinNote(e.target.value)}
-                  placeholder="Ledger reason..."
+                  placeholder="Reason..."
                   className="w-full rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-3 py-2 text-xs font-semibold"
                 />
                 <button
@@ -339,13 +339,13 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
                     patchUser(
                       selectedUser.id,
                       { coinDelta, coinNote },
-                      `Adjusted ${selectedUser.name} coins by ${coinDelta >= 0 ? "+" : ""}${coinDelta}.`
+                      `Updated ${selectedUser.name} coins by ${coinDelta >= 0 ? "+" : ""}${coinDelta}.`
                     )
                   }
                   className="inline-flex items-center gap-2 rounded-xl border-2 border-[#141414] bg-[#C6F432] px-4 py-2 text-xs font-black text-[#141414] shadow-[2px_2px_0_#141414] disabled:opacity-50"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Apply Coin Adjustment
+                  Save Coins
                 </button>
               </div>
             </div>

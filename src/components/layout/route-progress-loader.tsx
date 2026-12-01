@@ -65,7 +65,7 @@ export function RouteProgressLoader() {
         className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] pointer-events-none inline-flex items-center gap-2 rounded-full border-2 border-[#141414] bg-[#FFD23F] px-4 py-2 text-xs font-black text-[#141414] shadow-[3px_3px_0_#141414]"
       >
         <Loader2 className="h-4 w-4 animate-spin" />
-        <span>Loading page data...</span>
+        <span>Loading...</span>
       </div>
     </>
   );

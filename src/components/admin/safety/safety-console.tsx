@@ -102,10 +102,10 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
       <div className="flex flex-col justify-between gap-3 rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414] md:flex-row md:items-center">
         <div>
           <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
-            Safety SOS, Tickets & Moderation
+            Safety & Help
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
-            Respond to live meetup SOS triggers, resolve support grievances, and moderate host reviews.
+            Check SOS alerts, reply to help tickets, and review feedback.
           </p>
         </div>
 
@@ -117,7 +117,7 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
               tab === "alerts" ? "bg-[#FFE4E6] text-[#9F1239] shadow-[1.5px_1.5px_0_#141414]" : "text-[#5C5954]"
             }`}
           >
-            SOS Alerts ({activeAlertsCount})
+            SOS ({activeAlertsCount})
           </button>
           <button
             type="button"
@@ -142,18 +142,18 @@ export function SafetyConsole({ data }: { data: SafetyConsoleData }) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
-          label="Active / Investigating SOS"
+          label="Active SOS"
           value={activeAlertsCount}
           badgeText={activeAlertsCount > 0 ? "URGENT" : "SAFE"}
           badgeTone={activeAlertsCount > 0 ? "rose" : "green"}
           surface={activeAlertsCount > 0 ? "sunny" : "lime"}
         />
         <StatCard
-          label="Open Grievance Tickets"
+          label="Open Tickets"
           value={openTicketsCount}
-          sublabel={`${data.tickets.length} total tickets`}
+          sublabel={`${data.tickets.length} total`}
         />
-        <StatCard label="Recorded Reviews" value={data.reviews.length} />
+        <StatCard label="All Reviews" value={data.reviews.length} />
       </div>
 
       {banner && (
