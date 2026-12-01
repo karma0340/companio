@@ -34,24 +34,24 @@ export function StatCard({
 }: StatCardProps) {
   return (
     <div
-      className={`rounded-2xl border-2 border-ink p-4 sm:p-5 shadow-[2.5px_2.5px_0_0_#141414] ${SURFACE_CLASSES[surface]}`}
+      className={`rounded-xl sm:rounded-2xl border-2 border-ink p-3 sm:p-4 lg:p-5 shadow-[2px_2px_0_0_#141414] sm:shadow-[2.5px_2.5px_0_0_#141414] ${SURFACE_CLASSES[surface]}`}
     >
-      <div className="text-[11px] font-extrabold uppercase tracking-wider text-ink/70">
+      <div className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-ink/70 leading-tight">
         {label}
       </div>
-      <div className="mt-1.5 mb-2 font-display text-2xl font-black text-ink tabular-nums tracking-tight">
+      <div className="mt-1 sm:mt-1.5 mb-1.5 sm:mb-2 font-display text-lg sm:text-2xl font-black text-ink tabular-nums tracking-tight leading-none">
         {value}
       </div>
       {(badgeText || sublabel) && (
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink-soft">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-ink-soft leading-snug">
           {badgeText && (
             <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${BADGE_CLASSES[badgeTone]}`}
+              className={`inline-flex items-center rounded-full border px-1.5 sm:px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${BADGE_CLASSES[badgeTone]}`}
             >
               {badgeText}
             </span>
           )}
-          {sublabel && <span className="truncate">{sublabel}</span>}
+          {sublabel && <span className="line-clamp-2">{sublabel}</span>}
         </div>
       )}
     </div>

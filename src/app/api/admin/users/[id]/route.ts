@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { CoinTransactionType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
@@ -71,6 +72,13 @@ export async function PATCH(
         }
       }
 
+      if (userUpdates.isSuspended === true) {
+        await tx.companion.updateMany({
+          where: { userId },
+          data: { isAvailable: false },
+        });
+      }
+
       return tx.user.update({
         where: { id: userId },
         data: {
@@ -94,6 +102,12 @@ export async function PATCH(
       targetId: userId,
       details: { ...userUpdates, coinDelta, coinNote },
     });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/hosts");
+    revalidatePath("/");
+    revalidatePath("/explore");
 
     return NextResponse.json({ success: true, user: result });
   } catch (err) {

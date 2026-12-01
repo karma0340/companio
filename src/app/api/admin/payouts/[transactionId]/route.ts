@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
@@ -77,6 +78,12 @@ export async function POST(
         targetId: tx.id,
         details: { amount: tx.amount, upiId: tx.recipientUpiId, utr: reference },
       });
+
+      revalidatePath("/admin");
+      revalidatePath("/admin/payouts");
+      revalidatePath("/admin/transactions");
+      revalidatePath("/wallet");
+      revalidatePath("/companion/dashboard");
 
       return NextResponse.json({
         success: true,
@@ -177,6 +184,11 @@ export async function POST(
         details: { payoutId: payoutRes.payoutId, status: payoutRes.status, upiId },
       });
 
+      revalidatePath("/admin");
+      revalidatePath("/admin/payouts");
+      revalidatePath("/admin/transactions");
+      revalidatePath("/wallet");
+
       return NextResponse.json({
         success: true,
         message: `RazorpayX payout ${payoutRes.payoutId} status: ${payoutRes.status}.`,
@@ -207,6 +219,12 @@ export async function POST(
         targetId: tx.id,
         details: { amount: tx.amount, reason },
       });
+
+      revalidatePath("/admin");
+      revalidatePath("/admin/payouts");
+      revalidatePath("/admin/transactions");
+      revalidatePath("/wallet");
+      revalidatePath("/companion/dashboard");
 
       return NextResponse.json({
         success: true,

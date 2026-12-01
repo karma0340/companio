@@ -121,6 +121,16 @@ export async function POST(req: NextRequest) {
       }
 
       if (dbUser) {
+        if (dbUser.isSuspended) {
+          return NextResponse.json(
+            {
+              success: false,
+              error:
+                "This account has been suspended by Meetzy Club moderation. Please contact support.",
+            },
+            { status: 403 }
+          );
+        }
         await ensureUserWallet(dbUser.id);
         userId = dbUser.id;
         role = dbUser.role;

@@ -49,17 +49,17 @@ export function BookingsManager({ bookings }: { bookings: AdminBookingRow[] }) {
   const redactedChatsTotal = bookings.reduce((acc, b) => acc + b.redactedChatCount, 0);
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414]">
-        <h1 className="font-display text-2xl font-black text-[#141414]">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414]">
+        <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
           Bookings & Escrow Console
         </h1>
-        <p className="mt-0.5 text-sm font-medium text-[#5C5954]">
+        <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
           Inspect real bookings, audit redacted PII chat flags, force-complete sessions, or issue Razorpay/Wallet refunds.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Real Bookings" value={bookings.length} surface="white" />
         <StatCard
           label="Escrow Held Total"
@@ -124,7 +124,57 @@ export function BookingsManager({ bookings }: { bookings: AdminBookingRow[] }) {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) */}
+        <div className="divide-y divide-[#141414]/15 md:hidden">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs font-bold text-[#5C5954]">
+              No bookings match your current filter.
+            </div>
+          ) : (
+            filtered.map((b) => (
+              <div key={b.id} className="p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-mono text-xs font-black text-[#141414]">
+                      {b.bookingNumber}
+                    </div>
+                    <div className="text-xs font-bold text-[#141414] mt-0.5">
+                      {b.memberName} <span className="font-normal text-[#5C5954]">· Host: {b.hostName}</span>
+                    </div>
+                    <div className="text-[11px] text-[#5C5954]">
+                      {b.venueName} ({b.durationHours}h) · {b.cityName}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-mono text-sm font-black tabular-nums">
+                      {formatInr(b.totalAmount)}
+                    </div>
+                    <div className="text-[10px] font-mono text-[#5C5954]">
+                      Host: {formatInr(b.companionFee)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1">
+                    <StatusBadge status={b.status} />
+                    <StatusBadge status={b.escrowStatus} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(b.id)}
+                    className="inline-flex items-center gap-1 rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-2.5 py-1 text-[11px] font-extrabold text-[#141414] hover:bg-[#C6F432]"
+                  >
+                    <Eye className="h-3 w-3" />
+                    Inspect
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table (md+) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b-2 border-[#141414] bg-[#FFF8EE] text-[11px] font-black uppercase tracking-wider text-[#5C5954]">

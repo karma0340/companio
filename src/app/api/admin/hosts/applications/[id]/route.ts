@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
@@ -161,6 +162,11 @@ export async function POST(
         hourlyRate: safeRate,
       },
     });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/hosts");
+    revalidatePath("/");
+    revalidatePath("/explore");
 
     return NextResponse.json({
       success: true,

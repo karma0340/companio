@@ -86,6 +86,16 @@ export async function getInitialAuthSnapshot(): Promise<InitialAuthSnapshot> {
     let userDetails: User;
 
     if (dbUser) {
+      if (dbUser.isSuspended) {
+        return {
+          authenticated: false,
+          user: null,
+          memberProfile: null,
+          hostProfile: null,
+          activeRole: "member",
+        };
+      }
+
       const latestPass = dbUser.passes?.[0];
       const isPassValid =
         latestPass &&

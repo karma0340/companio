@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { HostLevel } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
@@ -129,6 +130,13 @@ export async function PATCH(
       targetId: companionId,
       details: updateData,
     });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/hosts");
+    revalidatePath("/");
+    revalidatePath("/explore");
+    revalidatePath(`/companions/${companionId}`);
+    revalidatePath(`/companion/${companionId}`);
 
     return NextResponse.json({ success: true, host: updated });
   } catch (err) {

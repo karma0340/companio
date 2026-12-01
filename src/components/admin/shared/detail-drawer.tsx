@@ -30,11 +30,11 @@ export function DetailDrawer({ open, onClose, title, subtitle, children }: Detai
         role="dialog"
         aria-modal="true"
       >
-        <div className="px-6 py-4 border-b-2 border-ink bg-[#FFF8EE] flex items-start justify-between gap-4">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 border-b-2 border-ink bg-[#FFF8EE] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-black text-ink truncate">{title}</h2>
+            <h2 className="font-display text-base sm:text-lg font-black text-ink truncate">{title}</h2>
             {subtitle && (
-              <p className="text-xs font-semibold text-ink-soft truncate mt-0.5">{subtitle}</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-ink-soft truncate mt-0.5">{subtitle}</p>
             )}
           </div>
           <button
@@ -46,7 +46,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, children }: Detai
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">{children}</div>
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5">{children}</div>
       </div>
     </div>
   );

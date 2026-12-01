@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { SafetyAlertStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
@@ -46,6 +47,9 @@ export async function PATCH(
       targetId: alertId,
       details: { status },
     });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/safety");
 
     return NextResponse.json({ success: true, alert: updated });
   } catch (err) {

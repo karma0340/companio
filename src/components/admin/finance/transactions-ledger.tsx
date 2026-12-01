@@ -34,38 +34,38 @@ export function TransactionsLedger({ data }: { data: TransactionsLedgerData }) {
     .reduce((acc, p) => acc + p.pricePaid, 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414] md:flex-row md:items-center">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col justify-between gap-3 rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414] md:flex-row md:items-center">
         <div>
-          <h1 className="font-display text-2xl font-black text-[#141414]">
+          <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
             Transactions, Passes & Coins
           </h1>
-          <p className="mt-0.5 text-sm font-medium text-[#5C5954]">
-            Read-only financial ledger covering Razorpay deposits, host payouts, membership passes, and coin grants.
+          <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
+            Financial ledger covering Razorpay deposits, host payouts, membership passes, and coin grants.
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border-2 border-[#141414] bg-[#FFF8EE] p-1">
+        <div className="inline-flex w-full md:w-auto overflow-x-auto rounded-xl border-2 border-[#141414] bg-[#FFF8EE] p-1">
           {(["transactions", "passes", "coins"] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-black capitalize ${
+              className={`flex-1 md:flex-initial rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-black capitalize whitespace-nowrap ${
                 tab === t ? "bg-[#C6F432] text-[#141414] shadow-[1.5px_1.5px_0_#141414]" : "text-[#5C5954]"
               }`}
             >
               {t === "transactions"
                 ? `Transactions (${data.transactions.length})`
                 : t === "passes"
-                ? `Access Passes (${data.passes.length})`
+                ? `Passes (${data.passes.length})`
                 : `Coins (${data.coinTxs.length})`}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Payment Ledger Entries" value={data.transactions.length} />
         <StatCard label="Active Access Passes" value={data.passes.filter((p) => p.status === "ACTIVE").length} surface="lime" />
         <StatCard label="Access Pass Revenue" value={formatInr(activePassTotal)} surface="sunny" />
@@ -102,7 +102,38 @@ export function TransactionsLedger({ data }: { data: TransactionsLedgerData }) {
             </select>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Cards (< md) */}
+          <div className="divide-y divide-[#141414]/15 md:hidden">
+            {filteredTx.length === 0 ? (
+              <div className="px-4 py-10 text-center text-xs font-semibold text-[#5C5954]">
+                No payment transactions recorded matching filters.
+              </div>
+            ) : (
+              filteredTx.map((t) => (
+                <div key={t.id} className="p-3.5 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-[#141414] truncate">{t.userName}</div>
+                      <div className="font-mono text-[11px] font-bold text-[#5C5954]">
+                        {t.type} · {t.gateway}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-sm font-black tabular-nums">
+                        {formatInr(t.amount)}
+                      </div>
+                      <StatusBadge status={t.status} />
+                    </div>
+                  </div>
+                  <div className="text-[11px] font-mono text-[#5C5954] truncate">
+                    {t.gatewayTransactionId || t.recipientUpiId || "—"} {t.bookingNumber ? `| ${t.bookingNumber}` : ""}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b-2 border-[#141414] bg-[#FFF8EE] text-[11px] font-black uppercase tracking-wider text-[#5C5954]">

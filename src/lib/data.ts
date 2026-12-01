@@ -163,6 +163,11 @@ export async function getCompanionsPaginated(
 
   try {
     const dbCompanions = await prisma.companion.findMany({
+      where: {
+        isAvailable: true,
+        user: { isSuspended: false },
+        city: { isActive: true },
+      },
       include: {
         city: true,
         user: { select: { gender: true } },
@@ -359,10 +364,14 @@ function interleaveCompanions<T extends { citySlug?: string; locality?: string }
 
 export async function getCompanions(citySlug?: string, activitySlug?: string): Promise<CompanionSummary[]> {
   try {
-    const where: Record<string, unknown> = { isAvailable: true };
-    if (citySlug && citySlug !== 'all') {
-      where.city = { slug: citySlug.toLowerCase() };
-    }
+    const where: Record<string, unknown> = {
+      isAvailable: true,
+      user: { isSuspended: false },
+      city:
+        citySlug && citySlug !== 'all'
+          ? { slug: citySlug.toLowerCase(), isActive: true }
+          : { isActive: true },
+    };
     const dbCompanions = await prisma.companion.findMany({
       where,
       include: {
@@ -430,6 +439,8 @@ export async function getCompanionById(id: string) {
     const slugName = id.replace(/-[a-z]{3}$/i, '');
     const c = await prisma.companion.findFirst({
       where: {
+        user: { isSuspended: false },
+        city: { isActive: true },
         OR: [
           { id },
           { displayName: { equals: id, mode: 'insensitive' } },

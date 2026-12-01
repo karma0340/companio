@@ -39,6 +39,7 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const navGroups = [
     {
@@ -207,41 +208,47 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 bg-white border-b-2 border-ink px-4 sm:px-7 flex items-center justify-between gap-3 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-12 sm:h-14 bg-white border-b-2 border-ink px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-30">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden rounded-lg border-2 border-ink bg-[#FFD23F] p-1.5 text-ink cursor-pointer"
+              className="lg:hidden rounded-lg border-2 border-ink bg-[#FFD23F] p-1.5 text-ink cursor-pointer shrink-0"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="font-display text-sm font-black text-ink truncate">
-              Meetzy Club Operations Control
+            <span className="font-display text-xs sm:text-sm font-black text-ink truncate">
+              <span className="sm:hidden">Meetzy Admin</span>
+              <span className="hidden sm:inline">Meetzy Club Operations Control</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => router.refresh()}
-              className="inline-flex items-center gap-1.5 rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-xs font-bold text-ink shadow-[2px_2px_0_#141414] hover:bg-paper cursor-pointer"
+              onClick={() => {
+                setRefreshing(true);
+                router.refresh();
+                setTimeout(() => setRefreshing(false), 600);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border-2 border-ink bg-white px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-ink shadow-[2px_2px_0_#141414] hover:bg-paper cursor-pointer whitespace-nowrap"
+              aria-label="Refresh live data"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh Live Data</span>
             </button>
             <Link
               href="/"
               target="_blank"
-              className="inline-flex items-center rounded-lg border-2 border-ink bg-[#C6F432] px-3 py-1.5 text-xs font-black text-ink shadow-[2px_2px_0_#141414]"
+              className="inline-flex items-center rounded-lg border-2 border-ink bg-[#C6F432] px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-black text-ink shadow-[2px_2px_0_#141414] whitespace-nowrap"
             >
-              View Live Site
+              Live Site
             </Link>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-7 space-y-6 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-5 lg:p-7 space-y-4 sm:space-y-6 max-w-[1440px] w-full mx-auto min-w-0">
           {children}
         </main>
       </div>

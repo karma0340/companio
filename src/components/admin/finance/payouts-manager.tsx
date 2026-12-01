@@ -61,13 +61,13 @@ export function PayoutsManager({ data }: { data: PayoutsConsoleData }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414] md:flex-row md:items-center">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col justify-between gap-3 rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414] md:flex-row md:items-center">
         <div>
-          <h1 className="font-display text-2xl font-black text-[#141414]">
+          <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
             Host Payouts & T+2 Queue
           </h1>
-          <p className="mt-0.5 text-sm font-medium text-[#5C5954]">
+          <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
             Review 48-hour T+2 escrow holds, settle manual UPI cashouts with UTR, or dispatch via RazorpayX.
           </p>
         </div>
@@ -80,7 +80,7 @@ export function PayoutsManager({ data }: { data: PayoutsConsoleData }) {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Pending Cashouts"
           value={formatInr(pendingTotal)}
@@ -142,7 +142,79 @@ export function PayoutsManager({ data }: { data: PayoutsConsoleData }) {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) */}
+        <div className="divide-y divide-[#141414]/15 md:hidden">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs font-bold text-[#5C5954]">
+              No cashout requests found for this status.
+            </div>
+          ) : (
+            filtered.map((c) => (
+              <div key={c.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-sm text-[#141414]">{c.hostName}</div>
+                    <div className="font-mono text-[11px] text-[#5C5954]">
+                      {c.upiId || "No UPI"} {c.hostPhone ? `· ${c.hostPhone}` : ""}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-mono text-sm font-black tabular-nums">
+                      {formatInr(c.amount)}
+                    </div>
+                    <StatusBadge status={c.status} />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono bg-[#FFF8EE] rounded-lg px-2.5 py-1.5 border border-[#141414]/15">
+                  <span>Avail: {formatInr(c.withdrawableBalance)}</span>
+                  <span className="text-[#5C5954]">T+2: {formatInr(c.pendingSettlementBalance)}</span>
+                </div>
+                {c.status === "PENDING" && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Optional UTR / Ref"
+                      value={utrByTx[c.id] || ""}
+                      onChange={(e) =>
+                        setUtrByTx((prev) => ({ ...prev, [c.id]: e.target.value }))
+                      }
+                      className="flex-1 min-w-[120px] rounded-lg border border-[#141414] bg-[#FFF8EE] px-2.5 py-1 font-mono text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      disabled={Boolean(busyId)}
+                      onClick={() => runAction(c, "mark_settled")}
+                      className="rounded-lg border-2 border-[#141414] bg-[#C6F432] px-2.5 py-1 text-[11px] font-black"
+                    >
+                      Mark Paid
+                    </button>
+                    {data.razorpayXConfigured && (
+                      <button
+                        type="button"
+                        disabled={Boolean(busyId)}
+                        onClick={() => runAction(c, "dispatch_razorpayx")}
+                        className="rounded-lg border-2 border-[#141414] bg-[#FFD23F] px-2.5 py-1 text-[11px] font-black"
+                      >
+                        RazorpayX
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={Boolean(busyId)}
+                      onClick={() => runAction(c, "reject_recredit")}
+                      className="rounded-lg border-2 border-[#141414] bg-[#FFE4E6] px-2.5 py-1 text-[11px] font-extrabold text-[#9F1239]"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table (md+) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b-2 border-[#141414] bg-[#FFF8EE] text-[11px] font-black uppercase tracking-wider text-[#5C5954]">

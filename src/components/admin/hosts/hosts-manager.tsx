@@ -87,54 +87,54 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414] md:flex-row md:items-center">
+      <div className="flex flex-col justify-between gap-3 rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414] md:flex-row md:items-center">
         <div>
-          <h1 className="font-display text-2xl font-black text-[#141414]">
+          <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
             Hosts & Applications
           </h1>
-          <p className="mt-0.5 text-sm font-medium text-[#5C5954]">
-            Inspect companion profiles, edit rates or UPI payouts, and review host onboarding applications.
+          <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
+            Manage companion profiles, pricing, payout UPI IDs, and KYC onboarding.
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border-2 border-[#141414] bg-[#FFF8EE] p-1">
+        <div className="inline-flex w-full sm:w-auto rounded-xl border-2 border-[#141414] bg-[#FFF8EE] p-1">
           <button
             type="button"
             onClick={() => setTab("hosts")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-black transition-colors ${
+            className={`flex-1 sm:flex-initial rounded-lg px-3 py-1.5 text-xs font-black transition-colors whitespace-nowrap ${
               tab === "hosts" ? "bg-[#C6F432] text-[#141414] shadow-[1.5px_1.5px_0_#141414]" : "text-[#5C5954]"
             }`}
           >
-            Hosts Directory ({data.hosts.length})
+            Hosts ({data.hosts.length})
           </button>
           <button
             type="button"
             onClick={() => setTab("applications")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-black transition-colors ${
+            className={`flex-1 sm:flex-initial rounded-lg px-3 py-1.5 text-xs font-black transition-colors whitespace-nowrap ${
               tab === "applications"
                 ? "bg-[#FFD23F] text-[#141414] shadow-[1.5px_1.5px_0_#141414]"
                 : "text-[#5C5954]"
             }`}
           >
-            Applications ({pendingApps.length} pending)
+            Apps ({pendingApps.length} Pending)
           </button>
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total Companion Profiles" value={data.hosts.length} surface="white" />
+      {/* KPI Strip: 2-column compact on small devices, 4-col on xl */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard label="Total Hosts" value={data.hosts.length} surface="white" />
         <StatCard
           label="Genuine Hosts"
           value={genuineCount}
-          sublabel={`${data.hosts.length - genuineCount} managed fixture profiles`}
+          sublabel={`${data.hosts.length - genuineCount} managed`}
           surface="lime"
         />
-        <StatCard label="Currently Available" value={activeCount} badgeText="LIVE" badgeTone="green" />
+        <StatCard label="Available Live" value={activeCount} badgeText="LIVE" badgeTone="green" />
         <StatCard
-          label="Pending Applications"
+          label="Pending Apps"
           value={pendingApps.length}
           badgeText={pendingApps.length > 0 ? "REVIEW" : "CLEAR"}
           badgeTone={pendingApps.length > 0 ? "amber" : "green"}
@@ -143,9 +143,9 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
       </div>
 
       {tab === "hosts" ? (
-        <div className="rounded-2xl border-2 border-[#141414] bg-white shadow-[3px_3px_0_#141414]">
+        <div className="rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white shadow-[2.5px_2.5px_0_#141414]">
           {/* Filter Controls */}
-          <div className="flex flex-col gap-3 border-b-2 border-[#141414] p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-2.5 sm:gap-3 border-b-2 border-[#141414] p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative flex-1 lg:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C5954]" />
               <input
@@ -164,7 +164,7 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
                     key={s}
                     type="button"
                     onClick={() => setSegment(s)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
+                    className={`rounded-lg px-2.5 py-1 text-[10px] sm:text-[11px] font-black uppercase ${
                       segment === s ? "bg-[#141414] text-white" : "text-[#5C5954]"
                     }`}
                   >
@@ -176,7 +176,7 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
               <select
                 value={cityFilter}
                 onChange={(e) => setCityFilter(e.target.value)}
-                className="rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-3 py-1.5 text-xs font-bold text-[#141414] focus:outline-none"
+                className="rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-2.5 sm:px-3 py-1.5 text-xs font-bold text-[#141414] focus:outline-none"
               >
                 <option value="all">All Cities</option>
                 {data.cities.map((c) => (
@@ -188,8 +188,86 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
             </div>
           </div>
 
-          {/* Hosts Table */}
-          <div className="overflow-x-auto">
+          {/* Mobile Card Stack (< md) */}
+          <div className="divide-y divide-[#141414]/15 md:hidden">
+            {filteredHosts.length === 0 ? (
+              <div className="px-4 py-10 text-center text-xs font-semibold text-[#5C5954]">
+                No hosts match your current filter.
+              </div>
+            ) : (
+              filteredHosts.map((h) => (
+                <div key={h.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border-2 border-[#141414]">
+                        <HostAvatar
+                          name={h.displayName}
+                          avatarUrl={h.avatarUrl}
+                          gender={h.gender}
+                          size="sm"
+                          sizes="40px"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-sm text-[#141414] truncate">
+                            {h.displayName}
+                          </span>
+                          {h.isSeeded && (
+                            <span className="rounded border border-[#141414] bg-[#E0E7FF] px-1 py-0.5 text-[9px] font-black uppercase shrink-0">
+                              Managed
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#5C5954] truncate">
+                          {h.cityName} {h.locality ? `· ${h.locality}` : ""}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-sm font-black tabular-nums text-[#141414]">
+                        ₹{h.hourlyRate}/hr
+                      </div>
+                      <div className="text-[10px] font-semibold text-[#5C5954]">
+                        {h.realBookingsCount} bkgs
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={h.isAvailable ? "ACTIVE" : "PAUSED"} />
+                      <StatusBadge
+                        status={h.photoVerified ? "APPROVED" : "PENDING"}
+                        label={h.photoVerified ? "Verified" : "Unverified"}
+                      />
+                      {h.isSuspended && <StatusBadge status="FAILED" label="Suspended" />}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedHost(h)}
+                      className="inline-flex items-center gap-1 rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-2.5 py-1 text-[11px] font-extrabold text-[#141414] hover:bg-[#C6F432]"
+                    >
+                      <SlidersHorizontal className="h-3 w-3" />
+                      Manage
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] font-mono text-[#5C5954] bg-[#FFF8EE] rounded-lg px-2.5 py-1.5 border border-[#141414]/15">
+                    <span className="truncate mr-2">{h.upiId || "No UPI"}</span>
+                    <span className="font-bold text-[#141414] shrink-0">
+                      Wallet: ₹{Math.round(h.walletBalance).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Table (md+) */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b-2 border-[#141414] bg-[#FFF8EE] text-[11px] font-black uppercase tracking-wider text-[#5C5954]">
@@ -213,12 +291,15 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
                     <tr key={h.id} className="hover:bg-[#FFF8EE]/70">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <HostAvatar
-                            name={h.displayName}
-                            avatarUrl={h.avatarUrl}
-                            gender={h.gender}
-                            size="sm"
-                          />
+                          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border-2 border-[#141414]">
+                            <HostAvatar
+                              name={h.displayName}
+                              avatarUrl={h.avatarUrl}
+                              gender={h.gender}
+                              size="sm"
+                              sizes="40px"
+                            />
+                          </div>
                           <div>
                             <div className="flex items-center gap-1.5 font-bold text-[#141414]">
                               <span>{h.displayName}</span>
@@ -257,8 +338,9 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
                           <StatusBadge status={h.isAvailable ? "ACTIVE" : "PAUSED"} />
                           <StatusBadge
                             status={h.photoVerified ? "APPROVED" : "PENDING"}
-                            label={h.photoVerified ? "Photo OK" : "No Photo"}
+                            label={h.photoVerified ? "Verified" : "Unverified"}
                           />
+                          {h.isSuspended && <StatusBadge status="FAILED" label="Suspended" />}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -293,7 +375,7 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
           )}
 
           {data.applications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-[#141414] bg-white p-12 text-center shadow-[3px_3px_0_#141414]">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-[#141414] bg-white p-10 text-center shadow-[2.5px_2.5px_0_#141414]">
               <UserCheck className="h-8 w-8 text-[#5C5954]" />
               <h3 className="font-display text-base font-black text-[#141414]">
                 No Host Applications Yet
@@ -312,15 +394,15 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
                 return (
                   <div
                     key={app.id}
-                    className="flex flex-col justify-between rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414]"
+                    className="flex flex-col justify-between rounded-2xl border-2 border-[#141414] bg-white p-4 sm:p-5 shadow-[2.5px_2.5px_0_#141414]"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="font-display text-lg font-black text-[#141414]">
+                        <div className="min-w-0">
+                          <h3 className="font-display text-base sm:text-lg font-black text-[#141414] truncate">
                             {app.fullName}
                           </h3>
-                          <p className="font-mono text-xs font-semibold text-[#5C5954]">
+                          <p className="font-mono text-xs font-semibold text-[#5C5954] truncate">
                             {app.phone} | {app.city}
                             {app.locality ? ` (${app.locality})` : ""}
                           </p>
@@ -330,19 +412,19 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
 
                       <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#141414] bg-[#FFF8EE] p-3 text-xs">
                         <div>
-                          <span className="font-semibold text-[#5C5954]">Hourly Rate:</span>{" "}
+                          <span className="font-semibold text-[#5C5954]">Rate:</span>{" "}
                           <strong className="font-mono">₹{app.hourlyRate}</strong>
                         </div>
                         <div>
-                          <span className="font-semibold text-[#5C5954]">Pack Tier:</span>{" "}
+                          <span className="font-semibold text-[#5C5954]">Tier:</span>{" "}
                           <strong>{app.packTier}</strong>
                         </div>
-                        <div>
-                          <span className="font-semibold text-[#5C5954]">UPI ID:</span>{" "}
-                          <strong className="font-mono">{app.upiId || "Not provided"}</strong>
+                        <div className="truncate">
+                          <span className="font-semibold text-[#5C5954]">UPI:</span>{" "}
+                          <strong className="font-mono">{app.upiId || "Not set"}</strong>
                         </div>
                         <div>
-                          <span className="font-semibold text-[#5C5954]">Reg Fee:</span>{" "}
+                          <span className="font-semibold text-[#5C5954]">Fee:</span>{" "}
                           <strong>
                             {app.applicationFeePaid
                               ? `Paid (₹${app.totalAmountPaid})`
@@ -385,7 +467,7 @@ export function HostsManager({ data }: { data: HostsConsoleData }) {
                       </div>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between border-t border-[#141414]/15 pt-3">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#141414]/15 pt-3">
                       <span className="text-[11px] font-semibold text-[#5C5954]">
                         Applied{" "}
                         {new Date(app.createdAt).toLocaleDateString("en-IN", {

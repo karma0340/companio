@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
@@ -68,6 +69,12 @@ export async function POST(
         details: { bookingNumber: booking.bookingNumber, reason },
       });
 
+      revalidatePath("/admin");
+      revalidatePath("/admin/bookings");
+      revalidatePath("/admin/payouts");
+      revalidatePath("/bookings");
+      revalidatePath("/companion/dashboard");
+
       return NextResponse.json({
         success: true,
         message: "Booking completed and host 70% escrow share credited.",
@@ -118,6 +125,11 @@ export async function POST(
           reason,
         },
       });
+
+      revalidatePath("/admin");
+      revalidatePath("/admin/bookings");
+      revalidatePath("/admin/transactions");
+      revalidatePath("/bookings");
 
       return NextResponse.json({
         success: true,

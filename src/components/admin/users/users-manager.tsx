@@ -64,17 +64,17 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414]">
-        <h1 className="font-display text-2xl font-black text-[#141414]">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-5 shadow-[2.5px_2.5px_0_#141414]">
+        <h1 className="font-display text-lg sm:text-2xl font-black text-[#141414]">
           Users & Accounts Directory
         </h1>
-        <p className="mt-0.5 text-sm font-medium text-[#5C5954]">
+        <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#5C5954]">
           Search members and hosts, adjust coin balances with ledger entries, or suspend problematic accounts.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total Accounts" value={users.length} />
         <StatCard
           label="Genuine Signups"
@@ -146,7 +146,54 @@ export function UsersManager({ users }: { users: AdminUserRow[] }) {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) */}
+        <div className="divide-y divide-[#141414]/15 md:hidden">
+          {filtered.map((u) => (
+            <div key={u.id} className="p-3.5 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-bold text-sm text-[#141414]">
+                    <span className="truncate">{u.name}</span>
+                    {u.isSeeded && (
+                      <span className="rounded border border-[#141414] bg-[#E0E7FF] px-1 py-0.5 text-[9px] font-black shrink-0">
+                        MANAGED
+                      </span>
+                    )}
+                  </div>
+                  <div className="font-mono text-[11px] text-[#5C5954] truncate">
+                    {u.phone || u.email || "No contact"} · {u.role}
+                  </div>
+                </div>
+
+                <div className="text-right shrink-0 font-mono">
+                  <div className="text-xs font-black text-[#141414]">{u.coinBalance} coins</div>
+                  <div className="text-[10px] text-[#5C5954]">
+                    ₹{Math.round(u.walletBalance).toLocaleString("en-IN")}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <StatusBadge
+                  status={u.isSuspended ? "FAILED" : "ACTIVE"}
+                  label={u.isSuspended ? "Suspended" : "Active"}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedUser(u);
+                    setCoinDelta(50);
+                  }}
+                  className="rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-2.5 py-1 text-[11px] font-extrabold hover:bg-[#C6F432]"
+                >
+                  Manage
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table (md+) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b-2 border-[#141414] bg-[#FFF8EE] text-[11px] font-black uppercase tracking-wider text-[#5C5954]">

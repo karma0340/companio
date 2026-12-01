@@ -93,13 +93,16 @@ export function HostDetailDrawer({
     >
       <div className="space-y-5">
         {/* Identity Summary */}
-        <div className="flex items-center gap-4 rounded-2xl border-2 border-[#141414] bg-white p-4 shadow-[2px_2px_0_#141414]">
-          <HostAvatar
-            name={host.displayName}
-            avatarUrl={host.avatarUrl}
-            gender={host.gender}
-            size="lg"
-          />
+        <div className="flex items-center gap-3 sm:gap-4 rounded-2xl border-2 border-[#141414] bg-white p-3.5 sm:p-4 shadow-[2px_2px_0_#141414]">
+          <div className="relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-[#141414]">
+            <HostAvatar
+              name={host.displayName}
+              avatarUrl={host.avatarUrl}
+              gender={host.gender}
+              size="lg"
+              sizes="64px"
+            />
+          </div>
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={host.isAvailable ? "ACTIVE" : "PAUSED"} />

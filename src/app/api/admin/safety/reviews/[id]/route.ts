@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
@@ -48,6 +49,12 @@ export async function DELETE(
       targetId: reviewId,
       details: { companionId: existing.companionId, score: existing.score },
     });
+
+    revalidatePath("/admin/safety");
+    revalidatePath("/admin/hosts");
+    revalidatePath(`/companions/${existing.companionId}`);
+    revalidatePath(`/companion/${existing.companionId}`);
+    revalidatePath("/explore");
 
     return NextResponse.json({ success: true });
   } catch (err) {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin/auth";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
@@ -36,6 +37,11 @@ export async function POST(request: NextRequest) {
       targetId: city.id,
       details: { name: city.name, slug: city.slug, state: city.state },
     });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/settings");
+    revalidatePath("/");
+    revalidatePath("/explore");
 
     return NextResponse.json({ success: true, city });
   } catch (err) {
@@ -75,6 +81,11 @@ export async function PATCH(request: NextRequest) {
       targetId: city.id,
       details: updateData,
     });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/settings");
+    revalidatePath("/");
+    revalidatePath("/explore");
 
     return NextResponse.json({ success: true, city });
   } catch (err) {

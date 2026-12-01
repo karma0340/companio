@@ -121,6 +121,9 @@ export async function GET(request: NextRequest) {
     });
 
     if (dbUser) {
+      if (dbUser.isSuspended) {
+        return NextResponse.redirect(new URL("/login?error=account_suspended", origin));
+      }
       dbUser = await prisma.user.update({
         where: { id: dbUser.id },
         data: {
