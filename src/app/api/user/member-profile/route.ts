@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession, setSessionCookie } from "@/lib/session";
 import { generateReferralCode } from "@/lib/wallet";
 import { validateIndianMobileNumber } from "@/lib/phone";
+import { resolveOrCreateCityInDb } from "@/lib/city-resolver";
 
 export const dynamic = "force-dynamic";
 
@@ -161,8 +163,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Update existing user in DB (or create if session user missing)
+    // 3. Auto-resolve or create City in PostgreSQL & update User (+ sync Companion if host)
     const safeGender = (gender === "male" || gender === "female" || gender === "non-binary" || gender === "other") ? gender : undefined;
+    const cityRecord = await resolveOrCreateCityInDb(city || "chandigarh").catch(() => null);
+    const resolvedCitySlug = cityRecord?.slug || city || "chandigarh";
 
     let updatedUser: any;
     if (existingUser) {
@@ -174,7 +178,7 @@ export async function POST(req: NextRequest) {
           name: fullName,
           ...(shouldSetPhone && validatedPhone ? { phone: validatedPhone } : {}),
           ...(safeGender ? { gender: safeGender } : {}),
-          city: city || "chandigarh",
+          city: resolvedCitySlug,
           area: area || null,
           bio: bio || null,
           emergencyContact: emergencyContact || null,
@@ -190,6 +194,18 @@ export async function POST(req: NextRequest) {
           },
         },
       });
+
+      if (existingUser.companion && cityRecord) {
+        await prisma.companion
+          .update({
+            where: { id: existingUser.companion.id },
+            data: {
+              cityId: cityRecord.id,
+              ...(area ? { locality: area } : {}),
+            },
+          })
+          .catch(() => {});
+      }
     } else {
       const targetPhone = validatedPhone || e164Phone || null;
       updatedUser = await prisma.user.create({
@@ -200,7 +216,7 @@ export async function POST(req: NextRequest) {
           name: fullName,
           role: "MEMBER",
           gender: safeGender || "male",
-          city: city || "chandigarh",
+          city: resolvedCitySlug,
           area: area || null,
           bio: bio || null,
           emergencyContact: emergencyContact || null,
@@ -255,6 +271,12 @@ export async function POST(req: NextRequest) {
     } catch (cookieErr) {
       console.warn("[SESSION COOKIE UPDATE WARN]:", cookieErr);
     }
+
+    revalidatePath("/");
+    revalidatePath("/explore");
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/hosts");
+    revalidatePath("/admin/settings");
 
     return NextResponse.json({
       success: true,

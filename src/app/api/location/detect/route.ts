@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeCityDescriptor, resolveOrCreateCityInDb } from "@/lib/city-resolver";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ const CITY_COORDINATES: CityMapping[] = [
 ];
 
 function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371; // Earth's radius in km
+  const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
   const a =
@@ -35,57 +36,7 @@ function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): 
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-function matchCityAlias(text: string): CityMapping | null {
-  const lower = text.toLowerCase();
-  if (lower.includes("mohali") || lower.includes("sas nagar") || lower.includes("sahibzada ajit singh")) {
-    return CITY_COORDINATES.find((c) => c.slug === "mohali") || null;
-  }
-  if (lower.includes("chandigarh") || lower.includes("panchkula") || lower.includes("kharar") || lower.includes("zirakpur")) {
-    // If explicitly closer to Mohali, return Mohali
-    if (lower.includes("mohali") || lower.includes("kharar")) {
-      return CITY_COORDINATES.find((c) => c.slug === "mohali") || null;
-    }
-    return CITY_COORDINATES.find((c) => c.slug === "chandigarh") || null;
-  }
-  if (
-    lower.includes("delhi") ||
-    lower.includes("gurgaon") ||
-    lower.includes("gurugram") ||
-    lower.includes("noida") ||
-    lower.includes("faridabad") ||
-    lower.includes("ghaziabad")
-  ) {
-    return CITY_COORDINATES.find((c) => c.slug === "delhi") || null;
-  }
-  if (lower.includes("bengaluru") || lower.includes("bangalore")) {
-    return CITY_COORDINATES.find((c) => c.slug === "bengaluru") || null;
-  }
-  if (lower.includes("mumbai") || lower.includes("thane") || lower.includes("navi mumbai")) {
-    return CITY_COORDINATES.find((c) => c.slug === "mumbai") || null;
-  }
-  if (lower.includes("pune") || lower.includes("pimpri")) {
-    return CITY_COORDINATES.find((c) => c.slug === "pune") || null;
-  }
-  if (lower.includes("hyderabad") || lower.includes("secunderabad")) {
-    return CITY_COORDINATES.find((c) => c.slug === "hyderabad") || null;
-  }
-  if (lower.includes("jaipur")) {
-    return CITY_COORDINATES.find((c) => c.slug === "jaipur") || null;
-  }
-  if (lower.includes("kolkata") || lower.includes("howrah")) {
-    return CITY_COORDINATES.find((c) => c.slug === "kolkata") || null;
-  }
-  if (lower.includes("chennai") || lower.includes("madras")) {
-    return CITY_COORDINATES.find((c) => c.slug === "chennai") || null;
-  }
-  if (lower.includes("ahmedabad")) {
-    return CITY_COORDINATES.find((c) => c.slug === "ahmedabad") || null;
-  }
-  return null;
+  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
 export async function GET(req: NextRequest) {
@@ -94,100 +45,121 @@ export async function GET(req: NextRequest) {
     const latStr = searchParams.get("lat");
     const lngStr = searchParams.get("lng");
 
-    if (!latStr || !lngStr) {
-      return NextResponse.json(
-        { success: false, error: "Latitude and longitude required" },
-        { status: 400 }
-      );
+    let detectedCitySlug = "";
+    let detectedCityName = "";
+    let detectedState = "India";
+    let detectedArea = "";
+    let source: "gps" | "ip" | "nearest" = "gps";
+
+    // Path A: GPS coordinates provided -> Reverse geocode via OpenStreetMap Nominatim
+    if (latStr && lngStr) {
+      const lat = parseFloat(latStr);
+      const lng = parseFloat(lngStr);
+
+      if (isNaN(lat) || isNaN(lng)) {
+        return NextResponse.json(
+          { success: false, error: "Invalid coordinates format" },
+          { status: 400 }
+        );
+      }
+
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+        const geoRes = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1`,
+          {
+            headers: {
+              "User-Agent": "MeetzyClub/1.0 (meetzyclub@gmail.com)",
+              Accept: "application/json",
+            },
+            signal: controller.signal,
+          }
+        );
+        clearTimeout(timeoutId);
+
+        if (geoRes.ok) {
+          const geoData = await geoRes.json();
+          const address = geoData.address || {};
+          const rawCity =
+            address.city ||
+            address.town ||
+            address.city_district ||
+            address.municipality ||
+            address.county ||
+            address.state_district ||
+            address.village ||
+            "";
+          const rawState = address.state || "India";
+
+          if (rawCity) {
+            const norm = normalizeCityDescriptor(rawCity, rawState);
+            detectedCitySlug = norm.slug;
+            detectedCityName = norm.name;
+            detectedState = norm.state;
+          }
+
+          detectedArea =
+            address.suburb ||
+            address.neighbourhood ||
+            address.residential ||
+            address.road ||
+            address.quarter ||
+            "";
+        }
+      } catch {
+        // Nominatim timeout or unreachable -> nearest hub fallback below
+      }
+
+      if (!detectedCityName) {
+        let closest = CITY_COORDINATES[0];
+        let minDistance = getDistanceKm(lat, lng, closest.lat, closest.lng);
+        for (let i = 1; i < CITY_COORDINATES.length; i++) {
+          const dist = getDistanceKm(lat, lng, CITY_COORDINATES[i].lat, CITY_COORDINATES[i].lng);
+          if (dist < minDistance) {
+            minDistance = dist;
+            closest = CITY_COORDINATES[i];
+          }
+        }
+        detectedCitySlug = closest.slug;
+        detectedCityName = closest.name;
+        detectedState = closest.state;
+        detectedArea = detectedArea || closest.defaultArea;
+        source = "nearest";
+      }
+    } else {
+      // Path B: Automatic Edge IP City detection when GPS isn't supplied
+      source = "ip";
+      const ipCityRaw = decodeURIComponent(req.headers.get("x-vercel-ip-city") || "").trim();
+      const ipRegionRaw = decodeURIComponent(req.headers.get("x-vercel-ip-country-region") || "").trim();
+
+      if (ipCityRaw) {
+        const norm = normalizeCityDescriptor(ipCityRaw, ipRegionRaw || "India");
+        detectedCitySlug = norm.slug;
+        detectedCityName = norm.name;
+        detectedState = norm.state;
+      } else {
+        detectedCitySlug = "chandigarh";
+        detectedCityName = "Chandigarh";
+        detectedState = "Punjab/Haryana";
+        detectedArea = "Sector 17";
+      }
     }
 
-    const lat = parseFloat(latStr);
-    const lng = parseFloat(lngStr);
-
-    if (isNaN(lat) || isNaN(lng)) {
-      return NextResponse.json(
-        { success: false, error: "Invalid coordinates format" },
-        { status: 400 }
-      );
-    }
-
-    let detectedCitySlug = "chandigarh";
-    let detectedCityName = "Chandigarh";
-    let detectedState = "Punjab/Haryana";
-    let detectedArea = "Sector 17";
-
-    // 1. Attempt OpenStreetMap Nominatim reverse geocoding
+    // Automatically ensure detected city exists in PostgreSQL
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-      const geoRes = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1`,
-        {
-          headers: {
-            "User-Agent": "MeetzyClub/1.0 (meetzyclub@gmail.com)",
-            Accept: "application/json",
-          },
-          signal: controller.signal,
-        }
-      );
-      clearTimeout(timeoutId);
-
-      if (geoRes.ok) {
-        const geoData = await geoRes.json();
-        const address = geoData.address || {};
-        const rawCity =
-          address.city ||
-          address.town ||
-          address.city_district ||
-          address.county ||
-          address.state_district ||
-          "";
-
-        const matchedCity =
-          matchCityAlias(rawCity) ||
-          matchCityAlias(address.state || "") ||
-          matchCityAlias(geoData.display_name || "");
-
-        if (matchedCity) {
-          detectedCitySlug = matchedCity.slug;
-          detectedCityName = matchedCity.name;
-          detectedState = matchedCity.state;
-        }
-
-        detectedArea =
-          address.suburb ||
-          address.neighbourhood ||
-          address.residential ||
-          address.road ||
-          address.quarter ||
-          "";
-      }
+      const cityRecord = await resolveOrCreateCityInDb(detectedCityName, detectedState);
+      detectedCitySlug = cityRecord.slug;
+      detectedCityName = cityRecord.name;
+      detectedState = cityRecord.state;
     } catch {
-      // Nominatim timed out or failed; will use coordinate distance fallback
-    }
-
-    // 2. Coordinate Distance Fallback (Find closest mapped city)
-    if (!detectedArea) {
-      let closest = CITY_COORDINATES[0];
-      let minDistance = getDistanceKm(lat, lng, closest.lat, closest.lng);
-
-      for (let i = 1; i < CITY_COORDINATES.length; i++) {
-        const dist = getDistanceKm(lat, lng, CITY_COORDINATES[i].lat, CITY_COORDINATES[i].lng);
-        if (dist < minDistance) {
-          minDistance = dist;
-          closest = CITY_COORDINATES[i];
-        }
-      }
-
-      detectedCitySlug = closest.slug;
-      detectedCityName = closest.name;
-      detectedState = closest.state;
-      detectedArea = closest.defaultArea;
+      // Proceed even if DB write skipped
     }
 
     return NextResponse.json({
       success: true,
+      source,
       city: detectedCitySlug,
       cityName: detectedCityName,
       state: detectedState,

@@ -99,6 +99,18 @@ export default function MemberOnboardingPage() {
     if (dbEmergency) {
       setValue('emergencyContact', dbEmergency);
     }
+    // Auto-detect city seamlessly via Edge IP if user has not saved a city yet
+    if (!dbCity && typeof window !== 'undefined') {
+      fetch('/api/location/detect')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.success && d?.cityName) {
+            setValue('city', d.cityName);
+            setLocationDetected({ cityName: d.cityName, area: d.area || '' });
+          }
+        })
+        .catch(() => {});
+    }
   }, [user, memberProfile, hasSessionPhone, sessionPhoneDigits, setValue]);
 
   React.useEffect(() => {
@@ -132,8 +144,29 @@ export default function MemberOnboardingPage() {
   };
 
   const handleDetectLiveLocation = () => {
+    const fallbackIpDetect = async () => {
+      try {
+        const res = await fetch('/api/location/detect');
+        const data = await res.json();
+        if (res.ok && data.success) {
+          setValue('city', data.cityName || data.city, { shouldValidate: true });
+          if (data.area) setValue('area', data.area, { shouldValidate: true });
+          setLocationDetected({ cityName: data.cityName, area: data.area || '' });
+          toast.success(
+            `Location detected: ${data.cityName}${data.area ? ` (${data.area})` : ''}`,
+            'Location Detected'
+          );
+          return true;
+        }
+      } catch {
+        // ignore
+      }
+      return false;
+    };
+
     if (typeof window === 'undefined' || !navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser.', 'Location Error');
+      setDetectingLocation(true);
+      fallbackIpDetect().finally(() => setDetectingLocation(false));
       return;
     }
 
@@ -148,7 +181,7 @@ export default function MemberOnboardingPage() {
           const data = await res.json();
 
           if (res.ok && data.success) {
-            setValue('city', data.city, { shouldValidate: true });
+            setValue('city', data.cityName || data.city, { shouldValidate: true });
             if (data.area) {
               setValue('area', data.area, { shouldValidate: true });
             }
@@ -161,27 +194,20 @@ export default function MemberOnboardingPage() {
               'Location Detected'
             );
           } else {
-            toast.error(
-              'Could not pinpoint exact city from coordinates. Please select your city below.',
-              'Location Check'
-            );
+            await fallbackIpDetect();
           }
         } catch {
-          toast.error(
-            'Unable to resolve coordinates. Please select your city manually.',
-            'Location Error'
-          );
+          await fallbackIpDetect();
         } finally {
           setDetectingLocation(false);
         }
       },
-      (err) => {
+      async () => {
+        const ok = await fallbackIpDetect();
         setDetectingLocation(false);
-        let errorMsg = 'Please allow location permission in your browser or select your city manually.';
-        if (err.code === 1) {
-          errorMsg = 'Location permission denied. Please enable location access or select manually.';
+        if (!ok) {
+          toast.error('Please enter your city below or allow location access.', 'Location Check');
         }
-        toast.error(errorMsg, 'Location Permission');
       },
       {
         timeout: 8000,
@@ -455,22 +481,24 @@ export default function MemberOnboardingPage() {
                 </div>
               </div>
 
-              {/* City Dropdown & Area Input */}
+              {/* City Auto-Input & Area Input */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1.5">
                   <label className="block font-display text-[11px] font-black uppercase text-ink">
-                    City Dropdown
+                    Your City
                   </label>
-                  <select
+                  <input
+                    type="text"
+                    list="member-city-suggestions"
+                    placeholder="Type or detect any city (e.g. Indore, Bengaluru)"
                     {...register('city')}
                     className="w-full rounded-xl border-brutal bg-white px-3 py-2.5 font-display text-sm font-bold text-ink focus:outline-none focus:shadow-brutal"
-                  >
+                  />
+                  <datalist id="member-city-suggestions">
                     {CITIES.map((c) => (
-                      <option key={c.slug} value={c.slug}>
-                        {c.name} ({c.state})
-                      </option>
+                      <option key={c.slug} value={c.name} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
 
                 <div className="space-y-1.5">

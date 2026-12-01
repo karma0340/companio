@@ -77,7 +77,7 @@ export function FilterBar({
           )}
         </div>
 
-        {/* City Dropdown */}
+          {/* City Dropdown */}
         <div className="relative sm:col-span-5">
           <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted" />
           <select
@@ -94,6 +94,18 @@ export function FilterBar({
                 </option>
               );
             })}
+            {cityCounts &&
+              Object.entries(cityCounts)
+                .filter(([slug, cnt]) => cnt > 0 && !CITIES.some((c) => c.slug === slug))
+                .map(([slug, cnt]) => (
+                  <option key={slug} value={slug}>
+                    {slug
+                      .split('-')
+                      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                      .join(' ')}{' '}
+                    ({cnt} verified hosts)
+                  </option>
+                ))}
           </select>
         </div>
       </div>

@@ -20,6 +20,8 @@ import {
   Wallet,
   Copy,
   Check,
+  Navigation,
+  Loader2,
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
@@ -51,6 +53,7 @@ export default function ProfilePage() {
   const [activePass, setActivePass] = useState<any>(null);
   const [loadingPass, setLoadingPass] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [detectingCity, setDetectingCity] = useState(false);
 
   const cleanPhone = (user?.phone || memberProfile?.phone || '').replace(/\D/g, '').slice(-10);
   const hasSavedPhone = cleanPhone.length === 10;
@@ -86,7 +89,7 @@ export default function ProfilePage() {
     }
   }, [isAuthenticated]);
 
-  const { register, handleSubmit, reset, watch } = useForm<ProfileFormValues>({
+  const { register, handleSubmit, reset, watch, setValue } = useForm<ProfileFormValues>({
     defaultValues: {
       fullName: memberProfile?.fullName || '',
       phone: cleanPhone || '',
@@ -464,19 +467,69 @@ export default function ProfilePage() {
                 {/* City & Area */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block font-display text-xs font-black uppercase text-ink">
-                      City
-                    </label>
-                    <select
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block font-display text-xs font-black uppercase text-ink">
+                        City
+                      </label>
+                      <button
+                        type="button"
+                        disabled={detectingCity}
+                        onClick={() => {
+                          setDetectingCity(true);
+                          const applyIp = async () => {
+                            try {
+                              const r = await fetch('/api/location/detect');
+                              const d = await r.json();
+                              if (d?.success && d?.cityName) {
+                                setValue('city', d.cityName);
+                                if (d.area) setValue('area', d.area);
+                                toast.success(`Detected ${d.cityName}`, 'Location');
+                              }
+                            } finally {
+                              setDetectingCity(false);
+                            }
+                          };
+                          if (navigator.geolocation) {
+                            navigator.geolocation.getCurrentPosition(
+                              async (pos) => {
+                                try {
+                                  const r = await fetch(`/api/location/detect?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
+                                  const d = await r.json();
+                                  if (d?.success && d?.cityName) {
+                                    setValue('city', d.cityName);
+                                    if (d.area) setValue('area', d.area);
+                                    toast.success(`Detected ${d.cityName}`, 'Location');
+                                    setDetectingCity(false);
+                                    return;
+                                  }
+                                } catch {}
+                                applyIp();
+                              },
+                              () => applyIp(),
+                              { timeout: 6000 }
+                            );
+                          } else {
+                            applyIp();
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-ink bg-[#D4F7A5] px-2 py-0.5 text-[10px] font-black uppercase cursor-pointer"
+                      >
+                        {detectingCity ? <Loader2 className="h-3 w-3 animate-spin" /> : <Navigation className="h-3 w-3" />}
+                        Detect
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      list="profile-city-suggestions"
+                      placeholder="Any Indian city (e.g. Bengaluru, Indore)"
                       {...register('city')}
                       className="w-full rounded-xl border-brutal bg-white px-3.5 py-2.5 font-display text-sm font-bold text-ink focus:outline-none focus:shadow-brutal"
-                    >
+                    />
+                    <datalist id="profile-city-suggestions">
                       {CITIES.map((c) => (
-                        <option key={c.slug} value={c.slug}>
-                          {c.name}
-                        </option>
+                        <option key={c.slug} value={c.name} />
                       ))}
-                    </select>
+                    </datalist>
                   </div>
 
                   <div className="space-y-1.5">

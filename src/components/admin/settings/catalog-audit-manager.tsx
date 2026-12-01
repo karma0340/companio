@@ -9,37 +9,11 @@ import type { SettingsConsoleData } from "@/lib/admin/catalog-users-queries";
 export function CatalogAuditManager({ data }: { data: SettingsConsoleData }) {
   const router = useRouter();
   const [tab, setTab] = useState<"cities" | "activities" | "audit">("cities");
-  const [cityName, setCityName] = useState("");
-  const [cityState, setCityState] = useState("");
   const [actTitle, setActTitle] = useState("");
   const [actDuration, setActDuration] = useState(2);
   const [actDesc, setActDesc] = useState("");
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
-
-  async function createCity(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setBanner(null);
-    try {
-      const res = await fetch("/api/admin/catalog/cities", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: cityName, state: cityState }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setBanner({ type: "err", msg: json.error || "Could not create city." });
-        return;
-      }
-      setCityName("");
-      setCityState("");
-      setBanner({ type: "ok", msg: `City ${json.city.name} added.` });
-      router.refresh();
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function toggleCity(id: string, isActive: boolean) {
     setBusy(true);
@@ -146,76 +120,78 @@ export function CatalogAuditManager({ data }: { data: SettingsConsoleData }) {
       )}
 
       {tab === "cities" && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={createCity}
-            className="space-y-3 rounded-2xl border-2 border-[#141414] bg-white p-5 shadow-[3px_3px_0_#141414] lg:col-span-4"
-          >
-            <h3 className="flex items-center gap-1.5 font-display text-base font-black">
-              <MapPin className="h-4 w-4" /> Add New City Hub
-            </h3>
-            <input
-              type="text"
-              required
-              value={cityName}
-              onChange={(e) => setCityName(e.target.value)}
-              placeholder="City name (e.g. Pune)"
-              className="w-full rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-3 py-2 text-xs font-semibold"
-            />
-            <input
-              type="text"
-              value={cityState}
-              onChange={(e) => setCityState(e.target.value)}
-              placeholder="State (e.g. Maharashtra)"
-              className="w-full rounded-xl border-2 border-[#141414] bg-[#FFF8EE] px-3 py-2 text-xs font-semibold"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#141414] bg-[#C6F432] px-4 py-2 text-xs font-black shadow-[2px_2px_0_#141414]"
-            >
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-              Create City Hub
-            </button>
-          </form>
+        <div className="space-y-4">
+          <div className="rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-[#FFF8EE] px-4 py-3 text-xs font-semibold text-[#141414] flex items-center gap-2">
+            <MapPin className="h-4 w-4 shrink-0" />
+            <span>
+              Cities are created automatically in PostgreSQL whenever members or hosts auto-detect or enter their city during onboarding or profile setup.
+            </span>
+          </div>
 
-          <div className="overflow-x-auto rounded-2xl border-2 border-[#141414] bg-white shadow-[3px_3px_0_#141414] lg:col-span-8">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b-2 border-[#141414] bg-[#FFF8EE] text-[11px] font-black uppercase tracking-wider text-[#5C5954]">
-                  <th className="px-4 py-3">City / State</th>
-                  <th className="px-4 py-3">Slug</th>
-                  <th className="px-4 py-3 text-right">Supply</th>
-                  <th className="px-4 py-3 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#141414]/15">
-                {data.cities.map((c) => (
-                  <tr key={c.id}>
-                    <td className="px-4 py-3">
-                      <div className="font-bold text-[#141414]">{c.name}</div>
-                      <div className="text-xs text-[#5C5954]">{c.state}</div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs">{c.slug}</td>
-                    <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
-                      {c.companionsCount} hosts | {c.bookingsCount} bkgs
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => toggleCity(c.id, !c.isActive)}
-                        className={`rounded-xl border-2 border-[#141414] px-3 py-1 text-xs font-black ${
-                          c.isActive ? "bg-[#C6F432]" : "bg-[#FFE4E6] text-[#9F1239]"
-                        }`}
-                      >
-                        {c.isActive ? "Active (Pause)" : "Paused (Activate)"}
-                      </button>
-                    </td>
+          <div className="rounded-xl sm:rounded-2xl border-2 border-[#141414] bg-white shadow-[2.5px_2.5px_0_#141414] overflow-hidden">
+            {/* Mobile Cards (< md) */}
+            <div className="divide-y divide-[#141414]/15 md:hidden">
+              {data.cities.map((c) => (
+                <div key={c.id} className="p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-[#141414] truncate">{c.name}</div>
+                    <div className="text-[11px] text-[#5C5954]">
+                      {c.state} · <span className="font-mono">{c.companionsCount} hosts | {c.bookingsCount} bkgs</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => toggleCity(c.id, !c.isActive)}
+                    className={`rounded-xl border-2 border-[#141414] px-2.5 py-1 text-[11px] font-black shrink-0 ${
+                      c.isActive ? "bg-[#C6F432]" : "bg-[#FFE4E6] text-[#9F1239]"
+                    }`}
+                  >
+                    {c.isActive ? "Active" : "Paused"}
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b-2 border-[#141414] bg-[#FFF8EE] text-[11px] font-black uppercase tracking-wider text-[#5C5954]">
+                    <th className="px-4 py-3">City / State</th>
+                    <th className="px-4 py-3">Slug</th>
+                    <th className="px-4 py-3 text-right">Supply</th>
+                    <th className="px-4 py-3 text-right">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#141414]/15">
+                  {data.cities.map((c) => (
+                    <tr key={c.id}>
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-[#141414]">{c.name}</div>
+                        <div className="text-xs text-[#5C5954]">{c.state}</div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs">{c.slug}</td>
+                      <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
+                        {c.companionsCount} hosts | {c.bookingsCount} bkgs
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => toggleCity(c.id, !c.isActive)}
+                          className={`rounded-xl border-2 border-[#141414] px-3 py-1 text-xs font-black ${
+                            c.isActive ? "bg-[#C6F432]" : "bg-[#FFE4E6] text-[#9F1239]"
+                          }`}
+                        >
+                          {c.isActive ? "Active (Pause)" : "Paused (Activate)"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

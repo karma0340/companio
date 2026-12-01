@@ -18,6 +18,7 @@ import {
   Phone,
   Loader2,
   Wallet,
+  Navigation,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
@@ -138,9 +139,20 @@ function CompanionApplyForm() {
           const matchedCity = CITIES.find(
             (c) => c.slug.toLowerCase() === rawCity.toLowerCase() || c.name.toLowerCase() === rawCity.toLowerCase()
           );
-          if (matchedCity) {
-            next.city = matchedCity.name;
-          }
+          next.city = matchedCity ? matchedCity.name : rawCity;
+        } else if (typeof window !== "undefined") {
+          fetch("/api/location/detect")
+            .then((r) => r.json())
+            .then((d) => {
+              if (d?.success && d?.cityName) {
+                setFormData((cur) => ({
+                  ...cur,
+                  city: d.cityName,
+                  locality: cur.locality || d.area || "",
+                }));
+              }
+            })
+            .catch(() => {});
         }
 
         const dbArea = hostProfile?.locality || memberProfile?.area || user?.area || "";
@@ -936,20 +948,71 @@ function CompanionApplyForm() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-black uppercase text-ink mb-1">
-                          Primary Metropolitan City
-                        </label>
-                        <select
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-xs font-black uppercase text-ink">
+                            Your City
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const fallbackIp = async () => {
+                                try {
+                                  const r = await fetch("/api/location/detect");
+                                  const d = await r.json();
+                                  if (d?.success && d?.cityName) {
+                                    setFormData((cur) => ({
+                                      ...cur,
+                                      city: d.cityName,
+                                      locality: cur.locality || d.area || "",
+                                    }));
+                                    toast.success(`City set to ${d.cityName}`, "Location Detected");
+                                  }
+                                } catch {}
+                              };
+                              if (navigator.geolocation) {
+                                navigator.geolocation.getCurrentPosition(
+                                  async (pos) => {
+                                    try {
+                                      const r = await fetch(`/api/location/detect?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
+                                      const d = await r.json();
+                                      if (d?.success && d?.cityName) {
+                                        setFormData((cur) => ({
+                                          ...cur,
+                                          city: d.cityName,
+                                          locality: cur.locality || d.area || "",
+                                        }));
+                                        toast.success(`City set to ${d.cityName}`, "Location Detected");
+                                        return;
+                                      }
+                                    } catch {}
+                                    fallbackIp();
+                                  },
+                                  () => fallbackIp(),
+                                  { timeout: 6000 }
+                                );
+                              } else {
+                                fallbackIp();
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 border border-ink bg-[#D4F7A5] px-2 py-0.5 text-[10px] font-black uppercase rounded cursor-pointer"
+                          >
+                            <Navigation className="h-3 w-3" />
+                            Auto-Detect
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          list="host-apply-city-list"
+                          placeholder="Type or detect your city"
                           value={formData.city}
                           onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                           className="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-bold text-ink focus:outline-none"
-                        >
+                        />
+                        <datalist id="host-apply-city-list">
                           {CITIES.map((c) => (
-                            <option key={c.slug} value={c.name}>
-                              {c.name} ({c.state})
-                            </option>
+                            <option key={c.slug} value={c.name} />
                           ))}
-                        </select>
+                        </datalist>
                       </div>
 
                       <div>

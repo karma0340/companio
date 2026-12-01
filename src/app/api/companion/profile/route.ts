@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { uploadHostAvatar } from "@/lib/cloudinary";
 import { isValidUpiId } from "@/lib/razorpay";
 import { getHostWalletSummary } from "@/lib/payouts";
+import { resolveOrCreateCityInDb } from "@/lib/city-resolver";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +101,12 @@ export async function PATCH(req: NextRequest) {
     if (typeof body.locality === "string") {
       updates.locality = body.locality.trim() || null;
     }
+    let resolvedCitySlug: string | null = null;
+    if (typeof body.city === "string" && body.city.trim().length >= 2) {
+      const cityRecord = await resolveOrCreateCityInDb(body.city.trim());
+      updates.cityId = cityRecord.id;
+      resolvedCitySlug = cityRecord.slug;
+    }
     if (body.hourlyRate !== undefined) {
       const rate = Math.min(1299, Math.max(399, Number(body.hourlyRate) || 499));
       updates.hourlyRate = rate;
@@ -161,11 +169,12 @@ export async function PATCH(req: NextRequest) {
     });
 
     // Keep core User record synced with Host Studio profile changes
-    if (updates.locality !== undefined || updates.bio !== undefined || updates.avatarUrl !== undefined) {
+    if (updates.locality !== undefined || updates.bio !== undefined || updates.avatarUrl !== undefined || resolvedCitySlug) {
       await prisma.user
         .update({
           where: { id: session.userId },
           data: {
+            ...(resolvedCitySlug ? { city: resolvedCitySlug } : {}),
             ...(updates.locality !== undefined ? { area: (updates.locality as string | null) } : {}),
             ...(updates.bio !== undefined ? { bio: updates.bio as string } : {}),
             ...(updates.avatarUrl !== undefined ? { avatarUrl: updates.avatarUrl as string } : {}),
@@ -173,6 +182,11 @@ export async function PATCH(req: NextRequest) {
         })
         .catch(() => {});
     }
+
+    revalidatePath("/");
+    revalidatePath("/explore");
+    revalidatePath("/admin/hosts");
+    revalidatePath("/admin/settings");
 
     return NextResponse.json({
       success: true,
