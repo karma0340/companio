@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import dynamic from "next/dynamic";
-import { Caveat, Outfit, Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { AuthProvider } from "@/context/auth-context";
 import { ToastProvider } from "@/components/ui/toast";
 import { ScrollManager } from "@/components/layout/scroll-manager";
@@ -17,20 +17,31 @@ const CompareTray = dynamic(
   { ssr: false }
 );
 
-const caveat = Caveat({ subsets: ["latin"], variable: "--font-caveat", display: "swap" });
-const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "swap" });
-
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+const caveat = localFont({
+  src: "./fonts/caveat-latin.woff2",
+  weight: "400 700",
+  variable: "--font-caveat",
   display: "swap",
 });
 
-const dmSans = DM_Sans({
+const outfit = localFont({
+  src: "./fonts/outfit-latin.woff2",
+  weight: "100 900",
+  variable: "--font-outfit",
+  display: "swap",
+});
+
+const bricolage = localFont({
+  src: "./fonts/bricolage-grotesque-latin.woff2",
+  weight: "400 800",
+  variable: "--font-bricolage",
+  display: "swap",
+});
+
+const dmSans = localFont({
+  src: "./fonts/dm-sans-latin.woff2",
+  weight: "400 700",
   variable: "--font-dmsans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 

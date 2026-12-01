@@ -164,6 +164,7 @@ model User {
   emergencyContact String?
   onboardingCompleted Boolean @default(false)
   isSeeded        Boolean     @default(false)
+  isSuspended     Boolean     @default(false)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
@@ -513,4 +514,18 @@ model ChatUnlock {
   @@index([companionId])
   @@index([status])
   @@index([refundDeadline])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid())
+  adminEmail  String
+  action      String
+  targetType  String
+  targetId    String
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  @@index([action])
+  @@index([targetType])
+  @@index([createdAt])
 }
