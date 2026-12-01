@@ -29,6 +29,8 @@ import { CITIES } from '@/lib/data/cities';
 import { useAuth } from '@/context/auth-context';
 import { useCollectionsStore } from '@/lib/store/useCollectionsStore';
 import { AvatarVector } from '@/components/ui/avatar-vector';
+import { HostAvatar } from '@/components/ui/host-avatar';
+import { isCustomHostPhoto } from '@/lib/avatar';
 
 export function Navbar() {
   const router = useRouter();
@@ -137,10 +139,13 @@ export function Navbar() {
   let badgeVariant: 'lime' | 'sunny' | 'coral' | 'lavender' = activeRole === 'host' ? 'lime' : 'sunny';
 
   const activeAvatarUrl =
-    (activeRole === 'host' ? hostProfile?.avatarUrl : (user?.avatarUrl || memberProfile?.avatarUrl)) ||
-    hostProfile?.avatarUrl ||
-    user?.avatarUrl ||
-    memberProfile?.avatarUrl;
+    activeRole === 'host'
+      ? isCustomHostPhoto(hostProfile?.avatarUrl)
+        ? hostProfile?.avatarUrl
+        : ''
+      : (isCustomHostPhoto(user?.avatarUrl) ? user?.avatarUrl : '') ||
+        (isCustomHostPhoto(memberProfile?.avatarUrl) ? memberProfile?.avatarUrl : '') ||
+        (isCustomHostPhoto(hostProfile?.avatarUrl) ? hostProfile?.avatarUrl : '');
 
   if (isApplyingHost && !hostProfile && user?.role !== 'COMPANION') {
     resolvedName = !isAnonymousName ? resolvedName : (user?.phone ? formatPhoneNumber(user.phone) : 'Host Applicant');
@@ -415,6 +420,14 @@ export function Navbar() {
                         className="object-cover"
                       />
                     </div>
+                  ) : activeRole === 'host' ? (
+                    <div className="relative h-7 w-7 rounded-lg overflow-hidden border-2 border-ink shrink-0">
+                      <HostAvatar
+                        name={resolvedName}
+                        gender={hostProfile?.gender || memberProfile?.gender}
+                        size="sm"
+                      />
+                    </div>
                   ) : (
                     <AvatarVector
                       gender={memberProfile?.gender || 'female'}
@@ -444,6 +457,14 @@ export function Navbar() {
                             alt={resolvedName}
                             fill
                             className="object-cover"
+                          />
+                        </div>
+                      ) : activeRole === 'host' ? (
+                        <div className="relative h-9 w-9 rounded-xl overflow-hidden border-2 border-ink shrink-0">
+                          <HostAvatar
+                            name={resolvedName}
+                            gender={hostProfile?.gender || memberProfile?.gender}
+                            size="md"
                           />
                         </div>
                       ) : (

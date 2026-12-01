@@ -33,6 +33,8 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { triggerCelebration } from '@/components/ui/celebration';
 import { processAvatarUploadFile } from '@/lib/image-upload';
+import { HostAvatar } from '@/components/ui/host-avatar';
+import { getGenderMeta, getHostInitial, isCustomHostPhoto } from '@/lib/avatar';
 
 interface HostProfileData {
   id: string;
@@ -221,8 +223,9 @@ export default function CompanionDashboardPage() {
       setEditLanguages((p.spokenLanguages || []).join(', '));
       setEditAvailabilitySlots(p.availabilitySlots || []);
       setEditPreferredVenues(p.preferredVenues || []);
-      setEditAvatarPreview(p.avatarUrl || '');
-      setEditAvatarFileName(p.avatarUrl ? 'current-avatar.jpg' : '');
+      const validPhoto = isCustomHostPhoto(p.avatarUrl) ? p.avatarUrl || '' : '';
+      setEditAvatarPreview(validPhoto);
+      setEditAvatarFileName(validPhoto ? 'current-avatar.jpg' : '');
 
       if (bookingsRes.ok) {
         const bookingsData = await bookingsRes.json();
@@ -432,17 +435,15 @@ export default function CompanionDashboardPage() {
       toast.error('Bio must be at least 20 characters.');
       return;
     }
-    if (!editAvatarPreview) {
-      toast.error('Please upload a profile photo before saving.');
-      return;
-    }
 
     setIsSavingProfile(true);
     try {
-      const avatarChanged =
-        editAvatarPreview &&
+      const hadSavedPhoto = isCustomHostPhoto(profile?.avatarUrl);
+      const hasNewOrCustomPhoto =
+        Boolean(editAvatarPreview) &&
         profile?.avatarUrl !== editAvatarPreview &&
         (editAvatarPreview.startsWith('data:') || editAvatarPreview.startsWith('http'));
+      const removedSavedPhoto = !editAvatarPreview && hadSavedPhoto;
 
       const res = await fetch('/api/companion/profile', {
         method: 'PATCH',
@@ -459,7 +460,11 @@ export default function CompanionDashboardPage() {
             .filter(Boolean),
           availabilitySlots: editAvailabilitySlots,
           preferredVenues: editPreferredVenues,
-          ...(avatarChanged ? { avatarImage: editAvatarPreview } : {}),
+          ...(hasNewOrCustomPhoto
+            ? { avatarImage: editAvatarPreview }
+            : removedSavedPhoto
+            ? { avatarImage: '' }
+            : {}),
         }),
       });
       const data = await res.json();
@@ -644,18 +649,15 @@ export default function CompanionDashboardPage() {
         <section className="rounded-3xl border-brutal bg-white p-6 sm:p-8 shadow-brutal">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="flex items-start gap-4">
-              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border-brutal bg-cream overflow-hidden shrink-0 shadow-brutal-sm">
-                {profile.avatarUrl ? (
-                  <img
-                    src={profile.avatarUrl}
-                    alt={profile.displayName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="h-full w-full flex items-center justify-center font-display text-2xl font-black text-ink bg-sunny">
-                    {profile.displayName.charAt(0).toUpperCase()}
-                  </div>
-                )}
+              <div className="relative h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border-brutal bg-cream overflow-hidden shrink-0 shadow-brutal-sm">
+                <HostAvatar
+                  name={profile.displayName}
+                  avatarUrl={profile.avatarUrl}
+                  gender={profile.gender}
+                  size="lg"
+                  showGenderPill
+                  sizes="80px"
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -1415,7 +1417,7 @@ export default function CompanionDashboardPage() {
             {/* Host Profile Photo Replace / Delete */}
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-ink/70 mb-1.5">
-                Profile Avatar Photo
+                Profile Photo (Optional)
               </label>
               {editAvatarPreview ? (
                 <div className="rounded-2xl border-brutal bg-cream p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
@@ -1458,18 +1460,37 @@ export default function CompanionDashboardPage() {
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <label
-                    htmlFor="host-dashboard-avatar-input"
-                    className="w-full flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink bg-cream p-3.5 text-xs font-black text-ink hover:bg-sunny/30 cursor-pointer select-none"
-                  >
-                    <Upload className="h-4 w-4" />
-                    <span>{isAvatarProcessing ? 'Processing photo...' : 'Upload New Profile Photo'}</span>
-                  </label>
-                  {profile?.avatarUrl && (
+                  <div className="rounded-2xl border-2 border-ink bg-cream p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative h-12 w-12 rounded-xl overflow-hidden border-2 border-ink shrink-0">
+                        <HostAvatar
+                          name={editDisplayName || profile?.displayName || 'Host'}
+                          gender={profile?.gender}
+                          size="md"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-ink truncate">
+                          Initial ({getHostInitial(editDisplayName || profile?.displayName)}) &middot; {getGenderMeta(profile?.gender).label}
+                        </p>
+                        <p className="text-[10px] font-bold text-ink/60">
+                          Optional — your card shows initial &amp; gender if no photo is uploaded.
+                        </p>
+                      </div>
+                    </div>
+                    <label
+                      htmlFor="host-dashboard-avatar-input"
+                      className="inline-flex items-center gap-1.5 rounded-lg border-2 border-ink bg-white px-2.5 py-1.5 text-[10px] font-black uppercase text-ink hover:bg-sunny cursor-pointer select-none shrink-0"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>{isAvatarProcessing ? 'Wait...' : 'Upload'}</span>
+                    </label>
+                  </div>
+                  {isCustomHostPhoto(profile?.avatarUrl) && (
                     <button
                       type="button"
                       onClick={() => {
-                        setEditAvatarPreview(profile.avatarUrl || '');
+                        setEditAvatarPreview(profile?.avatarUrl || '');
                         setEditAvatarFileName('current-avatar.jpg');
                       }}
                       className="text-[11px] font-black text-ink underline hover:text-ink/70 cursor-pointer"

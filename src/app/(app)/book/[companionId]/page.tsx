@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ShieldCheck,
@@ -28,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/toast';
 import { ActivityIcon } from '@/components/ui/activity-icon';
+import { HostAvatar } from '@/components/ui/host-avatar';
 import { ACTIVITIES } from '@/lib/data/activities';
 import { getQuickVenuesForCityAndActivity, getCityDisplayLabel } from '@/lib/data/venues';
 import { calculatePrice, formatRupees } from '@/lib/utils';
@@ -437,11 +437,12 @@ export default function BookPage({ params }: BookPageProps) {
         <div className="flex flex-col items-center justify-center text-center space-y-2 mb-8">
           <div className="flex items-center gap-2">
             <div className="relative h-9 w-9 rounded-full overflow-hidden border-2 border-ink">
-              <Image
-                src={companion.avatarUrl}
-                alt={companion.name}
-                fill
-                className="object-cover"
+              <HostAvatar
+                name={companion.name}
+                avatarUrl={companion.avatarUrl}
+                gender={companion.gender}
+                size="sm"
+                sizes="36px"
               />
             </div>
             <span className="font-display text-sm font-black text-ink">
@@ -793,11 +794,12 @@ export default function BookPage({ params }: BookPageProps) {
             <div className="rounded-3xl border-3 border-ink bg-white p-5 sm:p-6 shadow-brutal space-y-4">
               <div className="flex items-center gap-3 border-b-2 border-ink/10 pb-4">
                 <div className="relative h-12 w-12 rounded-full overflow-hidden border-2 border-ink">
-                  <Image
-                    src={companion.avatarUrl}
-                    alt={companion.name}
-                    fill
-                    className="object-cover"
+                  <HostAvatar
+                    name={companion.name}
+                    avatarUrl={companion.avatarUrl}
+                    gender={companion.gender}
+                    size="md"
+                    sizes="48px"
                   />
                 </div>
                 <div>

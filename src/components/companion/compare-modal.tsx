@@ -2,11 +2,12 @@
 
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { X, MapPin, Star, Languages, Calendar, ShieldCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Companion } from '@/lib/types';
 import { ACTIVITIES } from '@/lib/data/activities';
 import { formatRupees } from '@/lib/utils';
+import { HostAvatar } from '@/components/ui/host-avatar';
+import { getGenderMeta } from '@/lib/avatar';
 
 interface CompareModalProps {
   isOpen: boolean;
@@ -97,17 +98,12 @@ export function CompareModal({
                   {/* Photo & Name */}
                   <div className="flex items-center gap-3 pr-8">
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-ink bg-paper-deep">
-                      <Image
-                        src={
-                          comp.avatarUrl ||
-                          (comp.gender === 'male'
-                            ? 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/aarav-mum.jpg'
-                            : 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/ananya-del.jpg')
-                        }
-                        alt={comp.name}
-                        fill
+                      <HostAvatar
+                        name={comp.name}
+                        avatarUrl={comp.avatarUrl}
+                        gender={comp.gender}
+                        size="md"
                         sizes="64px"
-                        className="object-cover"
                       />
                     </div>
                     <div className="min-w-0">
@@ -117,7 +113,7 @@ export function CompareModal({
                       <div className="flex items-center gap-1 text-xs font-bold text-ink-muted">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-ink" />
                         <span className="truncate">
-                          {comp.area || comp.city}, {comp.age}
+                          {comp.area || comp.city}, {comp.age} · {getGenderMeta(comp.gender).label}
                         </span>
                       </div>
                       <div className="mt-1 inline-flex items-center gap-1 rounded-md border border-ink/20 bg-sunny/50 px-1.5 py-0.5 text-[11px] font-black text-ink">

@@ -31,6 +31,8 @@ import { useToast } from "@/components/ui/toast";
 import { useWebOtp } from "@/hooks/use-web-otp";
 import { triggerCelebration } from "@/components/ui/celebration";
 import { processAvatarUploadFile } from "@/lib/image-upload";
+import { HostAvatar } from "@/components/ui/host-avatar";
+import { getGenderMeta, getHostInitial, isCustomHostPhoto } from "@/lib/avatar";
 
 function CompanionApplyForm() {
   const searchParams = useSearchParams();
@@ -94,7 +96,11 @@ function CompanionApplyForm() {
   const sessionPhoneDigits = (user?.phone || memberProfile?.phone || "").replace(/\D/g, "").slice(-10);
   const hasSessionPhone = sessionPhoneDigits.length === 10;
   const isPhoneOtpVerified = Boolean(user?.phoneVerified && hasSessionPhone);
-  const savedExistingAvatar = hostProfile?.avatarUrl || user?.avatarUrl || "";
+  const savedExistingAvatar = isCustomHostPhoto(hostProfile?.avatarUrl)
+    ? hostProfile?.avatarUrl || ""
+    : isCustomHostPhoto(user?.avatarUrl)
+    ? user?.avatarUrl || ""
+    : "";
   const prefilledDbRef = useRef({ member: false, host: false, avatar: false });
 
   // Pre-fill all known profile and host details from DB via session snapshot
@@ -188,7 +194,9 @@ function CompanionApplyForm() {
     });
 
     if (!prefilledDbRef.current.avatar) {
-      const existingAvatar = hostProfile?.avatarUrl || user?.avatarUrl || "";
+      const existingAvatar = isCustomHostPhoto(hostProfile?.avatarUrl)
+        ? hostProfile?.avatarUrl || ""
+        : "";
       if (existingAvatar) {
         setAvatarBase64(existingAvatar);
         setAvatarFileName("current-avatar.jpg");
@@ -317,7 +325,7 @@ function CompanionApplyForm() {
     if (avatarInputRef.current) {
       avatarInputRef.current.value = "";
     }
-    toast.success("Profile photo removed. Upload a clear headshot to continue.", "Photo Removed");
+    toast.success("Profile photo removed. Your card will display your name initial & gender.", "Photo Removed");
   };
 
   const handleAvailabilityToggle = (item: string) => {
@@ -371,7 +379,6 @@ function CompanionApplyForm() {
 
   const isStep2Valid = Boolean(
     formData.displayName.trim().length >= 2 &&
-      Boolean(avatarBase64) &&
       formData.hourlyRate &&
       formData.languages.trim().length > 0 &&
       formData.activities.length > 0 &&
@@ -442,7 +449,7 @@ function CompanionApplyForm() {
 
     if (step === 2) {
       if (!isStep2Valid) {
-        setErrorMessage("Please complete your display name, headshot photo, activities, and bio (15+ chars).");
+        setErrorMessage("Please complete your display name, activities, and bio (15+ chars).");
         return;
       }
       setStep(3);
@@ -689,6 +696,22 @@ function CompanionApplyForm() {
                   )}
                 </form>
               )}
+
+              <div className="relative flex items-center justify-center pt-1">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t-2 border-ink/15" />
+                </div>
+                <div className="relative bg-white px-3 text-[11px] font-black uppercase text-ink-muted tracking-wider select-none">
+                  Or sign up with email
+                </div>
+              </div>
+
+              <a
+                href="/api/auth/google?intent=host&next=/become-a-companion/apply"
+                className="w-full flex items-center justify-center gap-3 py-3 px-4 border-2 border-ink bg-white font-display text-xs sm:text-sm font-black text-ink shadow-brutal hover:bg-paper-deep/20 transition-all"
+              >
+                <span>Continue with Google / Email -&gt;</span>
+              </a>
             </div>
           ) : isSubmitted ? (
             /* SUCCESS VIEW */
@@ -984,7 +1007,7 @@ function CompanionApplyForm() {
 
                       <div>
                         <label className="block text-xs font-black uppercase text-ink mb-1">
-                          Profile Avatar Photo (Clear Headshot)
+                          Profile Photo (Optional)
                         </label>
 
                         {avatarBase64 ? (
@@ -1025,16 +1048,33 @@ function CompanionApplyForm() {
                             </div>
                           </div>
                         ) : (
-                          <div className="space-y-1.5">
-                            <label
-                              htmlFor="avatar-upload-input"
-                              className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-ink bg-paper p-3.5 hover:bg-paper-deep transition text-center cursor-pointer select-none"
-                            >
-                              <Upload className="h-4 w-4 text-ink" />
-                              <span className="text-xs font-black text-ink">
-                                {isAvatarProcessing ? "Compressing photo..." : "Upload Profile Photo"}
-                              </span>
-                            </label>
+                          <div className="space-y-2">
+                            <div className="border-2 border-ink bg-paper/60 p-2.5 flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="relative h-12 w-12 rounded-xl overflow-hidden border-2 border-ink shrink-0">
+                                  <HostAvatar
+                                    name={formData.displayName || formData.fullName || "Host"}
+                                    gender={formData.gender}
+                                    size="md"
+                                  />
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="text-xs font-black text-ink block truncate">
+                                    Using Initial ({getHostInitial(formData.displayName || formData.fullName)}) &middot; {getGenderMeta(formData.gender).label}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-ink/60 block">
+                                    Photo is optional — upload anytime now or from Dashboard.
+                                  </span>
+                                </div>
+                              </div>
+                              <label
+                                htmlFor="avatar-upload-input"
+                                className="inline-flex items-center gap-1.5 border-2 border-ink bg-white px-2.5 py-1.5 text-[10px] font-black uppercase text-ink hover:bg-sunny transition cursor-pointer select-none shrink-0"
+                              >
+                                <Upload className="h-3.5 w-3.5" />
+                                <span>{isAvatarProcessing ? "Wait..." : "Upload"}</span>
+                              </label>
+                            </div>
                             {savedExistingAvatar && (
                               <button
                                 type="button"

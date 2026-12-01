@@ -7,6 +7,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { BookingRecord } from "@/lib/bookings";
 import { useAuth } from "@/context/auth-context";
+import { HostAvatar } from "@/components/ui/host-avatar";
 
 export default function ChatIndexPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -111,18 +112,12 @@ export default function ChatIndexPage() {
                 >
                   <div className="flex items-center gap-4 min-w-0">
                     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-ink bg-paper-deep flex items-center justify-center">
-                      {isHostViewer ? (
-                        <span className="font-display text-lg font-black text-ink">
-                          {partnerName.charAt(0).toUpperCase()}
-                        </span>
-                      ) : (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={b.companionAvatar}
-                          alt={partnerName}
-                          className="h-full w-full object-cover"
-                        />
-                      )}
+                      <HostAvatar
+                        name={partnerName}
+                        avatarUrl={isHostViewer ? null : b.companionAvatar}
+                        size="md"
+                        sizes="56px"
+                      />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">

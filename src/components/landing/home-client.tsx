@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { motion } from 'framer-motion';
 import {
   ShieldCheck,
@@ -19,6 +18,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Accordion } from '@/components/ui/accordion';
 import { CompanionCard } from '@/components/companion/companion-card';
+import { HostAvatar } from '@/components/ui/host-avatar';
+import { getGenderMeta } from '@/lib/avatar';
 import { ActivityIcon } from '@/components/ui/activity-icon';
 import { StatusPulse } from '@/components/ui/status-pulse';
 import { ACTIVITIES } from '@/lib/data/activities';
@@ -275,13 +276,14 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
 
                             <div className="flex gap-4 items-center">
                               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border-brutal bg-paper-deep">
-                                <Image
-                                  src={featured.avatarUrl}
-                                  alt={featured.name}
-                                  fill
+                                <HostAvatar
+                                  name={featured.name}
+                                  avatarUrl={featured.avatarUrl}
+                                  gender={featured.gender}
+                                  size="lg"
                                   priority
                                   sizes="80px"
-                                  className="object-cover group-hover:scale-105 transition-transform duration-300"
+                                  imgClassName="object-cover group-hover:scale-105 transition-transform duration-300"
                                 />
                               </div>
                               <div>
@@ -289,7 +291,7 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
                                   {featured.name} · {featured.age}
                                 </h3>
                                 <p className="text-xs font-bold text-ink-soft">
-                                  Verified Meetzy Club Host
+                                  Verified Meetzy Club Host · {getGenderMeta(featured.gender).label}
                                 </p>
                                 <div className="mt-1.5 flex flex-wrap gap-1">
                                   {(featured.rawActivities && featured.rawActivities.length > 0

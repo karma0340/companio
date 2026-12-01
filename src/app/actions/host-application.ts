@@ -8,6 +8,7 @@ import { HOST_REGISTRATION_FEE } from '@/lib/data';
 import { HostPackTier } from '@/types';
 import { verifyRazorpaySignature, isValidUpiId, ensureRazorpayXContactAndUpiFundAccount } from '@/lib/razorpay';
 import { creditCoins } from '@/lib/wallet';
+import { isCustomHostPhoto } from '@/lib/avatar';
 import { CoinTransactionType } from '@prisma/client';
 
 export interface SubmitHostApplicationInput {
@@ -89,10 +90,9 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
     const lastInitial = input.fullName.trim().split(' ').slice(-1)[0]?.charAt(0) || 'H';
     const masked = `${cleanDisplayName} ${lastInitial}***`;
 
-    // Upload avatar to Cloudinary if configured, else retain data URL / uploaded URL
-    let avatarUrl =
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
-    let blurredAvatarUrl = avatarUrl;
+    // Profile photo is optional; if not uploaded, keep empty so UI shows name initial + short gender
+    let avatarUrl = '';
+    let blurredAvatarUrl = '';
 
     if (input.avatarImage && input.avatarImage.startsWith('data:')) {
       try {
@@ -104,9 +104,9 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
         avatarUrl = input.avatarImage;
         blurredAvatarUrl = input.avatarImage;
       }
-    } else if (input.avatarImage && input.avatarImage.startsWith('http')) {
-      avatarUrl = input.avatarImage;
-      blurredAvatarUrl = input.avatarImage;
+    } else if (input.avatarImage && isCustomHostPhoto(input.avatarImage)) {
+      avatarUrl = input.avatarImage.trim();
+      blurredAvatarUrl = avatarUrl;
     }
 
     // Resolve or create City
@@ -170,7 +170,7 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
         city: cityRecord.slug || existingUser.city || 'bengaluru',
         area: input.locality?.trim() || existingUser.area || null,
         bio: existingUser.bio || input.bio.trim() || null,
-        avatarUrl: input.avatarImage?.startsWith('data:') ? avatarUrl : existingUser.avatarUrl || avatarUrl,
+        ...(avatarUrl ? { avatarUrl } : {}),
       },
     });
 

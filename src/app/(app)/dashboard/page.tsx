@@ -43,6 +43,7 @@ import { useAuth } from '@/context/auth-context';
 import { useCollectionsStore } from '@/lib/store/useCollectionsStore';
 import { CITIES } from '@/lib/data/cities';
 import { AvatarVector, GenderType } from '@/components/ui/avatar-vector';
+import { HostAvatar } from '@/components/ui/host-avatar';
 import { CoinTopupModal } from '@/components/chat/coin-topup-modal';
 import { fetchLiveBookings, BookingDisplayItem } from '@/app/actions/getBookings';
 
@@ -709,17 +710,14 @@ function DashboardContent() {
                   className="rounded-2xl border-2 border-ink bg-white p-4 shadow-brutal-xs flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    {comp.avatarUrl ? (
-                      <img
-                        src={comp.avatarUrl}
-                        alt={comp.displayName}
-                        className="h-14 w-14 rounded-xl border-2 border-ink object-cover shrink-0"
+                    <div className="relative h-14 w-14 rounded-xl border-2 border-ink overflow-hidden shrink-0">
+                      <HostAvatar
+                        name={comp.displayName}
+                        avatarUrl={comp.avatarUrl}
+                        size="md"
+                        sizes="56px"
                       />
-                    ) : (
-                      <div className="h-14 w-14 rounded-xl border-2 border-ink bg-sunny flex items-center justify-center font-display text-lg font-black shrink-0">
-                        {comp.displayName.charAt(0)}
-                      </div>
-                    )}
+                    </div>
                     <div className="min-w-0">
                       <h3 className="font-display text-base font-black text-ink truncate">
                         {comp.displayName}

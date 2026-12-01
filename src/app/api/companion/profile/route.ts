@@ -135,9 +135,12 @@ export async function PATCH(req: NextRequest) {
       updates.isAvailable = body.isAvailable;
     }
 
-    if (typeof body.avatarImage === "string" && body.avatarImage.trim().length > 0) {
+    if (typeof body.avatarImage === "string") {
       const rawAvatar = body.avatarImage.trim();
-      if (rawAvatar.startsWith("data:")) {
+      if (rawAvatar === "") {
+        updates.avatarUrl = "";
+        updates.blurredAvatarUrl = "";
+      } else if (rawAvatar.startsWith("data:")) {
         try {
           const uploaded = await uploadHostAvatar(rawAvatar);
           updates.avatarUrl = uploaded.avatarUrl;

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   KeyRound,
   ShieldAlert,
@@ -27,6 +26,7 @@ import { useToast } from '@/components/ui/toast';
 import { formatRupees } from '@/lib/utils';
 import { fetchLiveBookings, BookingDisplayItem } from '@/app/actions/getBookings';
 import { useAuth } from '@/context/auth-context';
+import { HostAvatar } from '@/components/ui/host-avatar';
 
 export default function MemberBookingsPage() {
   const toast = useToast();
@@ -233,12 +233,11 @@ export default function MemberBookingsPage() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-brutal-sm">
                       <div className="flex items-center gap-3">
                         <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-brutal bg-paper-deep">
-                          <Image
-                            src={booking.companion.avatarUrl || '/avatars/female.svg'}
-                            alt={booking.companion.name}
-                            fill
+                          <HostAvatar
+                            name={booking.companion.name}
+                            avatarUrl={booking.companion.avatarUrl}
+                            size="md"
                             sizes="56px"
-                            className="object-cover"
                           />
                         </div>
                         <div>
@@ -366,12 +365,11 @@ export default function MemberBookingsPage() {
                   >
                     <div className="flex items-center gap-3">
                       <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border-brutal bg-paper-deep">
-                        <Image
-                          src={b.companion.avatarUrl || '/avatars/female.svg'}
-                          alt={b.companion.name}
-                          fill
+                        <HostAvatar
+                          name={b.companion.name}
+                          avatarUrl={b.companion.avatarUrl}
+                          size="md"
                           sizes="48px"
-                          className="object-cover"
                         />
                       </div>
                       <div>

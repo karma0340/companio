@@ -1,6 +1,5 @@
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import {
   ShieldCheck,
@@ -21,6 +20,8 @@ import { PriceSummary } from '@/components/booking/price-summary';
 import { Badge } from '@/components/ui/badge';
 import { ActivityIcon } from '@/components/ui/activity-icon';
 import { StatusPulse } from '@/components/ui/status-pulse';
+import { HostAvatar } from '@/components/ui/host-avatar';
+import { getGenderMeta } from '@/lib/avatar';
 import { getCompanionById, getCompanions } from '@/lib/data';
 import { ACTIVITIES } from '@/lib/data/activities';
 import { ActivityCategory } from '@/lib/types';
@@ -147,12 +148,13 @@ export default async function CompanionProfilePage({ params }: CompanionProfileP
                 <div className="flex flex-col sm:flex-row gap-6 items-start">
                   {/* Avatar */}
                   <div className="relative h-28 w-28 sm:h-36 sm:w-36 shrink-0 overflow-hidden rounded-2xl border-brutal bg-paper-deep shadow-brutal-sm">
-                    <Image
-                      src={companion.avatarUrl}
-                      alt={companion.name}
-                      fill
+                    <HostAvatar
+                      name={companion.name}
+                      avatarUrl={companion.avatarUrl}
+                      gender={companion.gender}
+                      size="xl"
+                      showGenderPill
                       sizes="(max-width: 640px) 112px, 144px"
-                      className="object-cover"
                       priority
                     />
                   </div>
@@ -166,6 +168,9 @@ export default async function CompanionProfilePage({ params }: CompanionProfileP
                       <span className="font-display text-2xl font-bold text-ink-muted">
                         · {companion.age}
                       </span>
+                      <Badge variant="lavender" size="sm">
+                        {getGenderMeta(companion.gender).label}
+                      </Badge>
 
                       {companion.isFreeToday && (
                         <Badge variant="lime" size="sm" className="inline-flex items-center gap-1.5">

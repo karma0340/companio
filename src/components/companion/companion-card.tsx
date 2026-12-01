@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { MapPin, Bookmark, Languages, Plus, Check } from 'lucide-react';
 import { Companion } from '@/lib/types';
 import { ACTIVITIES } from '@/lib/data/activities';
 import { formatRupees } from '@/lib/utils';
 import { ActivityIcon } from '@/components/ui/activity-icon';
+import { HostAvatar } from '@/components/ui/host-avatar';
+import { getGenderMeta } from '@/lib/avatar';
 import { useToast } from '@/components/ui/toast';
 import { useAuth } from '@/context/auth-context';
 import { useCollectionsStore } from '@/lib/store/useCollectionsStore';
@@ -49,15 +50,7 @@ export function CompanionCard({
   const isCompared =
     isAuthenticated && (externalCompared !== undefined ? externalCompared : compareIds.includes(companion.id));
 
-  const defaultFallback =
-    companion.gender === 'male'
-      ? 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/aarav-mum.jpg'
-      : 'https://res.cloudinary.com/da9c3vejh/image/upload/f_auto,q_auto,c_fill,w_800,h_1000,g_face/meetzy/companions/ananya-del.jpg';
-  const [imgSrc, setImgSrc] = useState(companion.avatarUrl || defaultFallback);
-
-  useEffect(() => {
-    setImgSrc(companion.avatarUrl || defaultFallback);
-  }, [companion.avatarUrl, defaultFallback]);
+  const genderMeta = getGenderMeta(companion.gender);
 
   const redirectToLogin = (actionLabel: string) => {
     toast({
@@ -171,21 +164,18 @@ export function CompanionCard({
   return (
     <div className="group relative flex flex-col justify-between rounded-2xl border-2 border-ink bg-white p-3 shadow-brutal hover:shadow-brutal-lg transition-all duration-200">
       <div>
-        {/* Large Prominent Clear Photo with Embedded Name & City Overlay */}
+        {/* Large Prominent Photo or Initial+Gender Avatar with Embedded Identity */}
         <Link href={`/companions/${companion.id}`} className="block">
           <div className="relative aspect-[3.2/4] w-full overflow-hidden rounded-xl border-2 border-ink bg-paper-deep">
-            <Image
-              src={imgSrc}
-              alt={companion.name}
-              fill
+            <HostAvatar
+              name={companion.name}
+              avatarUrl={companion.avatarUrl}
+              gender={companion.gender}
+              size="card"
+              showGenderPill
               priority={priority}
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-              onError={() => {
-                if (imgSrc !== defaultFallback) {
-                  setImgSrc(defaultFallback);
-                }
-              }}
+              imgClassName="object-cover transition-transform duration-300 group-hover:scale-105"
             />
 
             {/* Top-Left Status Tag */}
@@ -201,9 +191,14 @@ export function CompanionCard({
 
             {/* Bottom Photo Gradient & Clean Identity */}
             <div className="absolute inset-x-0 bottom-0 z-15 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 pt-10 text-white">
-              <h3 className="font-display text-lg sm:text-xl font-black text-white leading-tight truncate">
-                {companion.name}
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-lg sm:text-xl font-black text-white leading-tight truncate">
+                  {companion.name}
+                </h3>
+                <span className="rounded-md border border-white/40 bg-white/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-white shrink-0">
+                  {genderMeta.label}
+                </span>
+              </div>
               <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-white/90">
                 <MapPin className="h-3.5 w-3.5 text-white/80 shrink-0" />
                 <span className="truncate">
