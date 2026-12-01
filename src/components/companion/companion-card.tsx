@@ -172,7 +172,6 @@ export function CompanionCard({
               avatarUrl={companion.avatarUrl}
               gender={companion.gender}
               size="card"
-              showGenderPill
               priority={priority}
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
               imgClassName="object-cover transition-transform duration-300 group-hover:scale-105"

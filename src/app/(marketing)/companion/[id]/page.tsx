@@ -153,7 +153,6 @@ export default async function CompanionProfilePage({ params }: CompanionProfileP
                       avatarUrl={companion.avatarUrl}
                       gender={companion.gender}
                       size="xl"
-                      showGenderPill
                       sizes="(max-width: 640px) 112px, 144px"
                       priority
                     />

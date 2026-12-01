@@ -655,7 +655,6 @@ export default function CompanionDashboardPage() {
                   avatarUrl={profile.avatarUrl}
                   gender={profile.gender}
                   size="lg"
-                  showGenderPill
                   sizes="80px"
                 />
               </div>
