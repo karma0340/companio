@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   RefreshCw,
+  Loader2,
 } from 'lucide-react';
 
 export interface AdminNavCounts {
@@ -40,6 +41,38 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
+
+  // Clear pending route loader whenever Next completes route navigation
+  useEffect(() => {
+    setNavigatingHref(null);
+    setMobileOpen(false);
+  }, [pathname]);
+
+  // Safety fallback so overlay never gets stuck if navigation is cancelled
+  useEffect(() => {
+    if (!navigatingHref) return;
+    const timer = setTimeout(() => setNavigatingHref(null), 12000);
+    return () => clearTimeout(timer);
+  }, [navigatingHref]);
+
+  const startNavLoader = (targetHref: string) => {
+    const cleanTarget = targetHref.split('?')[0];
+    if (cleanTarget === pathname) return;
+    setNavigatingHref(cleanTarget);
+    setMobileOpen(false);
+  };
+
+  const handleMainClickCapture = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+    if (!anchor) return;
+    if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+    const hrefAttr = anchor.getAttribute('href') || '';
+    if (!hrefAttr.startsWith('/admin')) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    startNavLoader(hrefAttr);
+  };
 
   const navGroups = [
     {
@@ -123,22 +156,29 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
                     item.href === '/admin'
                       ? pathname === '/admin'
                       : pathname.startsWith(item.href);
+                  const isPending = navigatingHref === item.href;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      onClick={() => setMobileOpen(false)}
+                      onClick={() => startNavLoader(item.href)}
                       className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border-2 ${
                         active
                           ? 'bg-[#C6F432] border-ink shadow-[2px_2px_0_#141414] font-black text-ink'
+                          : isPending
+                          ? 'bg-[#FFD23F] border-ink shadow-[2px_2px_0_#141414] font-black text-ink'
                           : 'border-transparent text-ink-soft hover:bg-paper hover:text-ink'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon className="h-4 w-4 shrink-0" />
+                        {isPending ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-ink" />
+                        ) : (
+                          <Icon className="h-4 w-4 shrink-0" />
+                        )}
                         <span className="truncate">{item.label}</span>
                       </span>
-                      {item.badge !== null && (
+                      {item.badge !== null && !isPending && (
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[10px] font-bold tabular-nums shrink-0 ${
                             item.alert
@@ -230,7 +270,7 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
               onClick={() => {
                 setRefreshing(true);
                 router.refresh();
-                setTimeout(() => setRefreshing(false), 600);
+                setTimeout(() => setRefreshing(false), 750);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border-2 border-ink bg-white px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-ink shadow-[2px_2px_0_#141414] hover:bg-paper cursor-pointer whitespace-nowrap"
               aria-label="Refresh live data"
@@ -248,8 +288,28 @@ export function AdminShell({ adminEmail, counts, children }: AdminShellProps) {
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-5 lg:p-7 space-y-4 sm:space-y-6 max-w-[1440px] w-full mx-auto min-w-0">
-          {children}
+        {/* Top Navigation Loader Bar */}
+        {(navigatingHref || refreshing) && (
+          <div className="sticky top-12 sm:top-14 z-30 h-1.5 w-full overflow-hidden border-b border-ink bg-[#FFF8EE]">
+            <div className="h-full w-1/2 animate-pulse bg-gradient-to-r from-[#FFD23F] via-[#C6F432] to-[#141414]" />
+          </div>
+        )}
+
+        <main
+          onClickCapture={handleMainClickCapture}
+          className="relative flex-1 p-3 sm:p-5 lg:p-7 space-y-4 sm:space-y-6 max-w-[1440px] w-full mx-auto min-w-0"
+        >
+          {navigatingHref && (
+            <div className="fixed inset-x-0 bottom-5 z-40 flex justify-center pointer-events-none px-4">
+              <div className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-[#FFD23F] px-4 py-2 text-xs font-black text-ink shadow-[3px_3px_0_#141414]">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Loading page data...</span>
+              </div>
+            </div>
+          )}
+          <div className={navigatingHref ? 'opacity-60 transition-opacity duration-150 pointer-events-none' : 'transition-opacity duration-150'}>
+            {children}
+          </div>
         </main>
       </div>
     </div>

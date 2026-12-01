@@ -16,6 +16,10 @@ const CompareTray = dynamic(
   () => import("@/components/companion/compare-tray").then((m) => m.CompareTray),
   { ssr: false }
 );
+const RouteProgressLoader = dynamic(
+  () => import("@/components/layout/route-progress-loader").then((m) => m.RouteProgressLoader),
+  { ssr: false }
+);
 
 const caveat = localFont({
   src: "./fonts/caveat-latin.woff2",
@@ -173,6 +177,7 @@ export default async function RootLayout({
         />
         <AuthProvider initialAuth={initialAuth}>
           <ToastProvider>
+            <RouteProgressLoader />
             <ScrollManager />
             <CelebrationOverlay />
             {children}
