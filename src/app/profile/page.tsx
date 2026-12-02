@@ -307,8 +307,8 @@ export default function ProfilePage() {
 
               <div className="flex items-center gap-3">
                 <div className="rounded-2xl border-brutal-sm bg-[#D4F7A5] px-4 py-2 text-ink shadow-brutal-xs">
-                  <div className="text-[10px] font-black uppercase tracking-wider text-ink/70">Balance</div>
-                  <div className="font-display text-lg font-black">{user?.coinBalance ?? 100} Coins</div>
+                  <div className="text-[10px] font-black uppercase tracking-wider text-ink/70">Chat Coins</div>
+                  <div className="font-display text-lg font-black">{user?.coinBalance ?? 50} Coins</div>
                 </div>
 
                 <Link href="/wallet">
@@ -328,8 +328,8 @@ export default function ProfilePage() {
 
               <div className="rounded-xl border-2 border-ink bg-paper p-3 space-y-1">
                 <div className="text-[10px] font-black uppercase text-ink-muted">Signup Bonus</div>
-                <div className="font-display text-sm font-black text-ink">100 Free Coins</div>
-                <div className="text-[10px] font-medium text-ink-soft">Used first for in-app chat messages</div>
+                <div className="font-display text-sm font-black text-ink">50 Free Chat Coins</div>
+                <div className="text-[10px] font-medium text-ink-soft">For in-app chat messages only</div>
               </div>
 
               <div className="rounded-xl border-2 border-ink bg-paper p-3 space-y-1">
@@ -351,7 +351,7 @@ export default function ProfilePage() {
                     {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
                   </button>
                 </div>
-                <div className="text-[10px] font-medium text-ink-soft">Earn 100 coins per meetup</div>
+                <div className="text-[10px] font-medium text-ink-soft">Earn 50 chat coins per meetup</div>
                 <Link href="/wallet" className="text-[10px] font-black text-ink underline hover:text-ink-soft block pt-0.5">
                   View Invite Stats and Ledger →
                 </Link>

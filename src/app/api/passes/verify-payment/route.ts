@@ -132,19 +132,30 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // 3. Record financial transaction
-      await prisma.transaction.create({
-        data: {
-          userId: user.id,
-          type: "PASS_PURCHASE",
-          amount: tierOption.price,
-          feeAmount: 0,
-          netAmount: tierOption.price,
-          gateway: "RAZORPAY",
-          gatewayTransactionId: paymentId,
-          status: "SUCCESS",
-        },
-      });
+      // 3. Record 100% platform revenue transaction (idempotent by paymentId)
+      const existingPassTx = paymentId
+        ? await prisma.transaction.findFirst({
+            where: { gatewayTransactionId: paymentId, type: "PASS_PURCHASE" },
+          })
+        : null;
+      if (!existingPassTx) {
+        const baseNet = Math.round((tierOption.price / 1.18) * 100) / 100;
+        const gstInside = Math.round((tierOption.price - baseNet) * 100) / 100;
+        await prisma.transaction.create({
+          data: {
+            userId: user.id,
+            type: "PASS_PURCHASE",
+            amount: tierOption.price,
+            feeAmount: gstInside,
+            netAmount: baseNet,
+            gateway: "RAZORPAY",
+            gatewayTransactionId: paymentId,
+            notes: `${tierOption.name} Pass (100% Platform Revenue)`,
+            isTest: paymentId.startsWith("pay_mock_") || String(orderId || "").startsWith("order_dev_"),
+            status: "SUCCESS",
+          },
+        });
+      }
     } catch (dbErr) {
       console.warn("[PASS VERIFY DB FALLBACK]:", (dbErr as Error).message);
       if (!userId) userId = `user_${Date.now()}`;

@@ -306,7 +306,7 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
       },
     });
 
-    // Record financial transaction & promo coins for Host Registration (99.50 + 13.50 taxes = 113 INR)
+    // Record 100% platform revenue transaction for one-time Host Registration (126.27 + 22.73 GST = 149 INR)
     await prisma.transaction.create({
       data: {
         userId: existingUser.id,
@@ -316,6 +316,8 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
         netAmount: packOption.basePrice,
         gateway: 'RAZORPAY',
         gatewayTransactionId: paymentId,
+        notes: 'One-time Host Registration (100% Platform Revenue)',
+        isTest: paymentId.startsWith('pay_mock_') || orderId.startsWith('order_dev_'),
         status: 'SUCCESS',
       },
     }).catch((err) => console.warn('[HOST TX WARN]:', err));

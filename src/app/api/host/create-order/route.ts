@@ -13,7 +13,7 @@ export async function POST() {
       );
     }
 
-    const amountInPaise = Math.round(HOST_REGISTRATION_FEE.totalPrice * 100); // 11300 paise = INR 113.00
+    const amountInPaise = Math.round(HOST_REGISTRATION_FEE.totalPrice * 100); // 14900 paise = INR 149.00
     const rzpResult = await createRazorpayOrder(
       amountInPaise,
       "INR",

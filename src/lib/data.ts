@@ -45,35 +45,35 @@ function resolveCityTargetSlugs(input: string): string[] {
 
 export const HOST_REGISTRATION_FEE = {
   tier: "STARTER" as HostPackTier,
-  name: "Verified Host Registration",
-  basePrice: 99.5,
-  taxesAndCharges: 13.5,
-  totalPrice: 113,
+  name: "Verified Host Registration (One-Time)",
+  basePrice: 126.27,
+  taxesAndCharges: 22.73,
+  totalPrice: 149,
   durationDays: 365,
-  durationLabel: "1 Year Active Listing",
+  durationLabel: "1 Year Active Listing (One-Time Fee)",
   hostSharePercent: 70 as const,
   platformSharePercent: 30 as const,
-  promoCoins: 100,
+  promoCoins: 0,
 };
 
 export const HOST_PACK_OPTIONS: HostPackOption[] = [
   {
     tier: "STARTER",
     name: "Verified Host Registration",
-    price: 113,
+    price: 149,
     durationDays: 365,
-    durationLabel: "INR 99.50 + INR 13.50 Taxes",
-    tagline: "INR 99.50 registration charge + INR 13.50 due taxes & gateway fees = INR 113 total",
+    durationLabel: "INR 126.27 + INR 22.73 GST (18% Included)",
+    tagline: "One-time INR 126.27 registration + INR 22.73 GST = INR 149 total (100% platform fee)",
     hostSharePercent: 70,
     platformSharePercent: 30,
-    promoCoins: 100,
+    promoCoins: 0,
     maxMonthlyBookings: null,
     isPopular: true,
     features: [
-      "Full 1-year active Verified Host directory listing on /explore",
-      "Fixed 70% payout on every completed meetup (30% covers GST, Razorpay & safety ops)",
+      "One-time registration for active Verified Host listing on /explore",
+      "Fixed 70% payout to your UPI on every completed meetup (30% platform & GST)",
       "Same mobile number connects Member and Host dashboards cleanly",
-      "+100 Bonus Chat Coins included with your registration",
+      "Includes 50 Welcome Chat Coins for new accounts (strictly for in-app chats)",
     ],
   },
 ];

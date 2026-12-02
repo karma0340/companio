@@ -309,7 +309,7 @@ export default function MemberOnboardingPage() {
                 Profile Setup
               </Badge>
               <Badge variant="sunny" size="sm">
-                +100 Coins Active
+                +50 Chat Coins Active
               </Badge>
             </div>
 
@@ -563,7 +563,7 @@ export default function MemberOnboardingPage() {
                 className="w-full rounded-xl border-brutal bg-paper-deep/30 px-3.5 py-3 font-mono text-sm font-bold text-ink uppercase focus:bg-white focus:outline-none focus:shadow-brutal"
               />
               <span className="text-[11px] text-ink-muted">
-                Were you invited by a friend? Enter their referral code so they earn 100 coins after your first meetup!
+                Were you invited by a friend? Enter their referral code so they earn 50 chat coins after your first meetup!
               </span>
             </div>
 

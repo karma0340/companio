@@ -93,28 +93,7 @@ export default function WalletPage() {
   }, [wallet?.referral.code, user?.referralCode]);
 
   const numAmount = Number(customAmount) || 0;
-  const isFirstTopup = wallet?.isFirstTopup ?? true;
-
-  // Bonus computation
-  let bonusCoins = 0;
-  let bonusPercent = 0;
-  let bonusTag = '';
-
-  if (isFirstTopup && numAmount >= 100) {
-    bonusPercent = 20;
-    bonusCoins = Math.min(100, Math.floor(numAmount * 0.20));
-    bonusTag = 'First top-up bonus (+20%)';
-  } else if (numAmount >= 1000) {
-    bonusPercent = 10;
-    bonusCoins = Math.floor(numAmount * 0.10);
-    bonusTag = 'High-tier top-up bonus (+10%)';
-  } else if (numAmount >= 500) {
-    bonusPercent = 5;
-    bonusCoins = Math.floor(numAmount * 0.05);
-    bonusTag = 'Tier bonus (+5%)';
-  }
-
-  const totalCoinsExpected = numAmount + bonusCoins;
+  const totalCoinsExpected = Math.max(0, Math.floor(numAmount));
 
   const handleSelectPreset = (amount: number) => {
     setSelectedAmount(amount);
@@ -288,45 +267,17 @@ export default function WalletPage() {
 
   const shareWhatsApp = () => {
     const text = encodeURIComponent(
-      `Join me on Meetzy Club to find ID-verified local buddies for gym, coffee, and city walks! Sign up with my link and get INR 100 free credit: ${activeLink}`
+      `Join me on Meetzy Club to find verified local buddies for coffee, gym, and city walks! Sign up with my link and get 50 free chat coins: ${activeLink}`
     );
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
   };
 
-  const currentCoins = wallet?.user.coinBalance ?? 100;
-  const currentCredit = wallet?.user.creditBalance ?? 100;
+  const currentCoins = wallet?.user.coinBalance ?? 50;
   const currentMoney = wallet?.user.moneyBalance ?? 0;
 
   return (
     <div className="min-h-screen bg-paper py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-6">
-
-        {/* Email Verification Banner */}
-        {!emailBannerDismissed && wallet?.user && !wallet.user.emailVerified && (
-          <div className="flex items-center justify-between gap-3 p-3.5 bg-sunny-soft border-brutal-sm rounded-xl text-ink text-xs sm:text-sm font-bold shadow-brutal-xs">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-ink" />
-              <span>
-                Verify your email &mdash; we sent a confirmation link to{' '}
-                <span className="underline">{wallet.user.email || 'your email'}</span>.
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => toast({ title: 'Email Sent', description: 'Verification link resent.' })}
-                className="underline hover:text-ink-muted cursor-pointer"
-              >
-                Resend
-              </button>
-              <button
-                onClick={() => setEmailBannerDismissed(true)}
-                className="text-ink-muted hover:text-ink font-bold ml-2 cursor-pointer"
-              >
-                &times;
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Top Header */}
         <div className="flex items-center justify-between">
@@ -348,28 +299,41 @@ export default function WalletPage() {
           </Link>
         </div>
 
-        {/* Green Balance Card */}
+        {/* Chat Coins Card */}
         <div className="relative overflow-hidden rounded-2xl border-brutal bg-[#D4F7A5] p-6 sm:p-8 shadow-brutal text-ink">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-black tracking-widest uppercase text-ink-soft">
-              BALANCE
+              CHAT COINS BALANCE
             </span>
             <div className="flex items-center gap-1.5 bg-black/10 px-2.5 py-1 rounded-full text-xs font-black">
               <Coins className="w-3.5 h-3.5" />
-              <span>1 Coin = INR 1</span>
+              <span>INR 1 = 1 Chat Coin</span>
             </div>
           </div>
 
           <div className="font-display text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-2">
-            INR {currentCoins}{' '}
-            <span className="text-lg sm:text-2xl font-bold text-ink-soft">
-              ({currentCoins} coins)
-            </span>
+            {currentCoins} Chat Coins
           </div>
 
           <p className="text-xs sm:text-sm font-medium text-ink-soft">
-            INR {currentMoney} money &middot; {currentCoins} chat coins for in-app host messaging (meetup bookings use Razorpay INR), can&apos;t be withdrawn
+            {currentCoins <= 20
+              ? `Low chat coins (${Math.floor(currentCoins / 10)} message${currentCoins >= 20 ? 's' : ''} left). Recharge below to keep chatting.`
+              : `Usable strictly for in-app chats after booking acceptance (10 coins per sent message). Meetup bookings use INR via Razorpay.`}
           </p>
+
+          {(wallet?.user.role === 'COMPANION' || currentMoney > 0) && (
+            <div className="mt-4 pt-4 border-t-2 border-ink/15 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-bold">
+                Host Meetup Earnings (70% Payouts): <strong className="font-mono text-base">INR {Math.round(currentMoney).toLocaleString('en-IN')}</strong>
+              </div>
+              <Link
+                href="/companion/dashboard"
+                className="rounded-xl border-2 border-ink bg-white px-3 py-1.5 text-xs font-black shadow-brutal-xs hover:bg-sunny"
+              >
+                Manage Host Payouts &rarr;
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* Add Coins Section */}
@@ -377,39 +341,11 @@ export default function WalletPage() {
           <div>
             <h2 className="font-display text-lg sm:text-xl font-black text-ink uppercase tracking-tight flex items-center gap-2">
               <Coins className="w-5 h-5 text-ink" />
-              <span>Add Coins</span>
+              <span>Recharge Chat Coins</span>
             </h2>
             <p className="text-xs sm:text-sm font-medium text-ink-muted mt-1">
-              1 coin = INR 1 value for in-app host messaging (10 coins per sent message). Meetup bookings are paid directly via Razorpay. Coins can&apos;t be withdrawn.
+              Pay INR via Razorpay and get exact coins (INR 200 = 200 Chat Coins). Chat coins can only be used for in-app messages and cannot be withdrawn.
             </p>
-          </div>
-
-          {/* Bonus Tiers Callout Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-            <div className={`p-2.5 rounded-xl border-brutal-sm text-center ${isFirstTopup ? 'bg-[#FFE2EC]' : 'bg-paper-deep'}`}>
-              <div className="text-[11px] font-black uppercase tracking-wider text-ink">
-                First Top-Up
-              </div>
-              <div className="text-xs font-bold text-ink-soft mt-0.5">
-                +20% (up to 100) on INR 100+
-              </div>
-            </div>
-            <div className={`p-2.5 rounded-xl border-brutal-sm text-center ${numAmount >= 500 && numAmount < 1000 ? 'bg-[#D4F7A5]' : 'bg-paper-deep'}`}>
-              <div className="text-[11px] font-black uppercase tracking-wider text-ink">
-                INR 500+ Top-Up
-              </div>
-              <div className="text-xs font-bold text-ink-soft mt-0.5">
-                +5% Bonus Coins
-              </div>
-            </div>
-            <div className={`p-2.5 rounded-xl border-brutal-sm text-center ${numAmount >= 1000 ? 'bg-[#D4F7A5]' : 'bg-paper-deep'}`}>
-              <div className="text-[11px] font-black uppercase tracking-wider text-ink">
-                INR 1,000+ Top-Up
-              </div>
-              <div className="text-xs font-bold text-ink-soft mt-0.5">
-                +10% Bonus Coins
-              </div>
-            </div>
           </div>
 
           {/* Amount Input & Preset Chips */}
@@ -457,8 +393,7 @@ export default function WalletPage() {
             <div className="flex items-center gap-2">
               <Zap className="w-4 h-4 text-ink shrink-0" />
               <span>
-                You&apos;ll get <strong className="underline">{totalCoinsExpected} coins</strong>{' '}
-                ({numAmount} {bonusCoins > 0 ? `+ ${bonusCoins} bonus ${bonusTag}` : ''})
+                You&apos;ll get <strong className="underline">{totalCoinsExpected} chat coins</strong> (for chats only)
               </span>
             </div>
             <span className="text-[11px] text-ink-muted uppercase tracking-wider font-mono">
@@ -484,10 +419,10 @@ export default function WalletPage() {
             <div>
               <h2 className="font-display text-lg sm:text-xl font-black text-ink uppercase tracking-tight flex items-center gap-2">
                 <Share2 className="w-5 h-5 text-ink" />
-                <span>Invite friends, get INR 100 each</span>
+                <span>Invite friends, get 50 chat coins each</span>
               </h2>
               <p className="text-xs sm:text-sm font-medium text-ink-muted mt-1">
-                Share your link. When a friend signs up and completes their first meetup, both of you get INR 100 credit.
+                Share your link. When a friend signs up and completes their first meetup, you earn 50 chat coins.
               </p>
             </div>
           </div>
@@ -533,9 +468,9 @@ export default function WalletPage() {
               </div>
             </div>
             <div className="text-center">
-              <div className="text-xs font-medium text-ink-muted">You earned</div>
+              <div className="text-xs font-medium text-ink-muted">Coins earned</div>
               <div className="font-display text-lg sm:text-xl font-black text-emerald-600">
-                INR {wallet?.referral.earned || 0}
+                {wallet?.referral.earned || 0} Coins
               </div>
             </div>
           </div>

@@ -117,7 +117,7 @@ export function MobileDrawer({ isOpen, onClose, selectedCity }: MobileDrawerProp
             >
               <div className="flex items-center gap-2">
                 <Coins className="h-4 w-4 text-ink" />
-                <span>{user?.coinBalance ?? 100} Coins (INR {user?.coinBalance ?? 100})</span>
+                <span>{user?.coinBalance ?? 50} Chat Coins</span>
               </div>
               <span className="text-[10px] uppercase underline tracking-wider font-extrabold">
                 Add Coins &rarr;

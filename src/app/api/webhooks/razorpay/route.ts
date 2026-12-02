@@ -4,7 +4,7 @@ import { verifyRazorpayWebhookSignature } from "@/lib/razorpay";
 import { PASS_TIER_OPTIONS } from "@/lib/data";
 import { PassTier } from "@/types";
 import { creditCoins } from "@/lib/wallet";
-import { CoinTransactionType, TransactionStatus } from "@prisma/client";
+import { CoinTransactionType, TransactionStatus, TransactionType } from "@prisma/client";
 
 export async function POST(req: NextRequest) {
   try {
@@ -38,36 +38,49 @@ export async function POST(req: NextRequest) {
       if (userId && userId !== "guest") {
         try {
           if (notes.type === "COIN_TOPUP") {
-            const baseCoins = Number(notes.baseCoins) || 0;
-            const bonusCoins = Number(notes.bonusCoins) || 0;
-            const totalCoins = baseCoins + bonusCoins;
+            const paidInr = Math.round(Number(paymentEntity?.amount || orderEntity?.amount || 0)) / 100;
+            const baseCoins = Number(notes.baseCoins) || Math.floor(paidInr);
+            const payRef = paymentId || `wh_${orderId || Date.now()}`;
 
-            const existingTx = paymentId
+            const existingCoinTx = paymentId
               ? await prisma.coinTransaction.findFirst({
                   where: { referenceId: paymentId },
                 })
               : null;
 
-            if (!existingTx && totalCoins > 0) {
+            if (!existingCoinTx && baseCoins > 0) {
               await creditCoins({
                 userId,
                 amount: baseCoins,
                 type: CoinTransactionType.TOPUP,
-                description: `Wallet top-up (INR ${baseCoins}) [Webhook]`,
-                referenceId: paymentId,
+                description: `Chat coins recharge (INR ${baseCoins}) [Webhook]`,
+                referenceId: payRef,
               });
+            }
 
-              if (bonusCoins > 0) {
-                await creditCoins({
-                  userId,
-                  amount: bonusCoins,
-                  type: CoinTransactionType.TOPUP_BONUS,
-                  description: `Top-up bonus (+${bonusCoins} coins) [Webhook]`,
-                  referenceId: `${paymentId}_bonus`,
-                });
-              }
-
-              console.log(`[RAZORPAY WEBHOOK] Successfully credited ${totalCoins} coins to user ${userId}`);
+            const existingFinancialTx = await prisma.transaction.findFirst({
+              where: { gatewayTransactionId: payRef, type: TransactionType.COIN_TOPUP },
+            });
+            if (!existingFinancialTx && baseCoins > 0) {
+              const inrAmount = paidInr > 0 ? paidInr : baseCoins;
+              const baseNet = Math.round((inrAmount / 1.18) * 100) / 100;
+              const gstInside = Math.round((inrAmount - baseNet) * 100) / 100;
+              await prisma.transaction
+                .create({
+                  data: {
+                    userId,
+                    type: TransactionType.COIN_TOPUP,
+                    amount: inrAmount,
+                    feeAmount: gstInside,
+                    netAmount: baseNet,
+                    gateway: "RAZORPAY",
+                    gatewayTransactionId: payRef,
+                    notes: `Chat coins recharge (${baseCoins} coins, 100% platform) [Webhook]`,
+                    isTest: payRef.startsWith("pay_mock_") || String(orderId || "").startsWith("order_dev_"),
+                    status: "SUCCESS",
+                  },
+                })
+                .catch((err) => console.warn("[RAZORPAY WEBHOOK COIN TX WARN]:", err));
             }
           } else if (notes.type === "HOST_REGISTRATION" || notes.escrowType === "meetup_70_30") {
             console.log(`[RAZORPAY WEBHOOK] Verified ${notes.type || notes.escrowType} payment ${paymentId} for user ${userId}`);
@@ -116,6 +129,31 @@ export async function POST(req: NextRequest) {
                   validUntil: expiryDate,
                 },
               });
+            }
+
+            const existingPassTx = paymentId
+              ? await prisma.transaction.findFirst({
+                  where: { gatewayTransactionId: paymentId, type: TransactionType.PASS_PURCHASE },
+                })
+              : null;
+            if (!existingPassTx) {
+              const baseNet = Math.round((tierOption.price / 1.18) * 100) / 100;
+              const gstInside = Math.round((tierOption.price - baseNet) * 100) / 100;
+              await prisma.transaction
+                .create({
+                  data: {
+                    userId,
+                    type: TransactionType.PASS_PURCHASE,
+                    amount: tierOption.price,
+                    feeAmount: gstInside,
+                    netAmount: baseNet,
+                    gateway: "RAZORPAY",
+                    gatewayTransactionId: paymentId || orderId || `pass_wh_${Date.now()}`,
+                    notes: `${tierOption.name} Pass (100% platform) [Webhook]`,
+                    status: "SUCCESS",
+                  },
+                })
+                .catch(() => {});
             }
 
             console.log(`[RAZORPAY WEBHOOK] Successfully unlocked pass for user ${userId}`);

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { calculateTopupBonus, creditCoins, getWalletDetails } from "@/lib/wallet";
-import { createRazorpayOrder, isRazorpayConfigured, getRazorpayKeyId, verifyRazorpaySignature } from "@/lib/razorpay";
-import { CoinTransactionType } from "@prisma/client";
+import { createRazorpayOrder, getRazorpayKeyId, verifyRazorpaySignature } from "@/lib/razorpay";
+import { CoinTransactionType, TransactionType } from "@prisma/client";
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,15 +30,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Minimum top-up amount is INR 10." }, { status: 400 });
     }
 
-    // Determine if user has prior top-ups
-    const priorTopups = await prisma.coinTransaction.count({
-      where: {
-        userId,
-        type: CoinTransactionType.TOPUP,
-      },
-    });
-    const isFirstTopup = priorTopups === 0;
-    const bonus = calculateTopupBonus(numAmount, isFirstTopup);
+    const bonus = calculateTopupBonus(numAmount, false);
 
     // 1. Order Creation
     if (action === "create-order") {
@@ -48,7 +40,7 @@ export async function POST(req: NextRequest) {
         userId,
         type: "COIN_TOPUP",
         baseCoins: String(bonus.baseCoins),
-        bonusCoins: String(bonus.bonusCoins),
+        bonusCoins: "0",
       });
 
       return NextResponse.json({
@@ -80,6 +72,8 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const payRef = razorpayPaymentId || `pay_${Date.now()}`;
+
       if (razorpayPaymentId) {
         const existingTx = await prisma.coinTransaction.findFirst({
           where: { referenceId: razorpayPaymentId },
@@ -94,24 +88,39 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Credit base coins
+      // Credit exact base coins (INR 1 = 1 Chat Coin; 100% of INR payment belongs to platform)
       await creditCoins({
         userId,
         amount: bonus.baseCoins,
         type: CoinTransactionType.TOPUP,
-        description: `Wallet top-up (INR ${numAmount})`,
-        referenceId: razorpayPaymentId || `pay_${Date.now()}`,
+        description: `Chat coins recharge (INR ${numAmount} = ${bonus.baseCoins} coins)`,
+        referenceId: payRef,
       });
 
-      // Credit bonus coins if applicable
-      if (bonus.bonusCoins > 0) {
-        await creditCoins({
-          userId,
-          amount: bonus.bonusCoins,
-          type: CoinTransactionType.TOPUP_BONUS,
-          description: bonus.label || `Top-up bonus (+${bonus.bonusPercent}%)`,
-          referenceId: `bonus_${razorpayPaymentId || Date.now()}`,
-        });
+      // Record INR cash inflow in financial ledger (100% platform revenue)
+      const existingFinancialTx = await prisma.transaction.findFirst({
+        where: { gatewayTransactionId: payRef, type: TransactionType.COIN_TOPUP },
+      });
+      if (!existingFinancialTx) {
+        const baseNet = Math.round((numAmount / 1.18) * 100) / 100;
+        const gstInside = Math.round((numAmount - baseNet) * 100) / 100;
+        const isMockPay = payRef.startsWith("pay_mock_") || String(razorpayOrderId || "").startsWith("order_dev_");
+        await prisma.transaction
+          .create({
+            data: {
+              userId,
+              type: TransactionType.COIN_TOPUP,
+              amount: numAmount,
+              feeAmount: gstInside,
+              netAmount: baseNet,
+              gateway: "RAZORPAY",
+              gatewayTransactionId: payRef,
+              notes: `Chat coins recharge (${bonus.baseCoins} coins, 100% platform)`,
+              isTest: isMockPay,
+              status: "SUCCESS",
+            },
+          })
+          .catch((err) => console.warn("[COIN TOPUP LEDGER WARN]:", err));
       }
 
       const updatedWallet = await getWalletDetails(userId);

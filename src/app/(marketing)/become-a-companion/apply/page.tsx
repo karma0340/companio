@@ -278,7 +278,7 @@ function CompanionApplyForm() {
         return;
       }
       await refreshSession();
-      triggerCelebration("Mobile Verified! +100 Bonus Coins");
+      triggerCelebration("Mobile Verified! +50 Chat Coins");
       toast.success("Mobile number verified! Continue with your Host Profile.", "Verified");
     } catch {
       setAuthError("Verification error. Please retry.");
@@ -1258,7 +1258,7 @@ function CompanionApplyForm() {
                       </p>
                     </div>
 
-                    {/* Transparent INR 113 Host Registration Checkout Summary */}
+                    {/* Transparent Host Registration Checkout Summary */}
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <label className="block text-xs font-black uppercase text-ink">
@@ -1287,7 +1287,7 @@ function CompanionApplyForm() {
                           <span className="font-mono">INR {selectedPack.price}.00</span>
                         </div>
                         <div className="pt-1 text-[11px] font-bold text-emerald-700">
-                          Includes 1-Year Active Directory Listing + {selectedPack.promoCoins} Bonus Chat Coins
+                          One-time Host Registration ({selectedPack.durationLabel}){selectedPack.promoCoins > 0 ? ` + ${selectedPack.promoCoins} Chat Coins` : ''}
                         </div>
                       </div>
 

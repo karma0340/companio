@@ -18,32 +18,17 @@ export interface BonusCalculation {
   label: string;
 }
 
-export function calculateTopupBonus(amount: number, isFirstTopup = false): BonusCalculation {
-  const baseCoins = Math.floor(amount); // 1 Coin = INR 1
-  let bonusCoins = 0;
-  let bonusPercent = 0;
-  let label = "";
+export const WELCOME_CHAT_COINS = 50;
+export const REFERRAL_CHAT_COINS = 50;
 
-  if (isFirstTopup && amount >= 100) {
-    bonusPercent = 20;
-    bonusCoins = Math.min(100, Math.floor(amount * 0.20));
-    label = "First top-up: +20% (up to 100) on INR 100+";
-  } else if (amount >= 1000) {
-    bonusPercent = 10;
-    bonusCoins = Math.floor(amount * 0.10);
-    label = "INR 1,000+: +10% bonus";
-  } else if (amount >= 500) {
-    bonusPercent = 5;
-    bonusCoins = Math.floor(amount * 0.05);
-    label = "INR 500+: +5% bonus";
-  }
-
+export function calculateTopupBonus(amount: number, _isFirstTopup = false): BonusCalculation {
+  const baseCoins = Math.max(0, Math.floor(amount)); // Exact 1 Coin = INR 1 (no extra top-up bonus)
   return {
     baseCoins,
-    bonusCoins,
-    totalCoins: baseCoins + bonusCoins,
-    bonusPercent,
-    label,
+    bonusCoins: 0,
+    totalCoins: baseCoins,
+    bonusPercent: 0,
+    label: "1 INR = 1 Chat Coin",
   };
 }
 
@@ -79,23 +64,24 @@ export async function ensureUserWallet(userId: string) {
       updatedReferralCode = code;
     }
 
-    // Ensure welcome credit ledger entry exists if user has coins
+    // Ensure welcome chat coin ledger entry exists cleanly (50 coins strictly for in-app chats)
     if (user.coinTransactions.length === 0) {
+      const creditToAdd = user.coinBalance === 0 ? WELCOME_CHAT_COINS : 0;
       await prisma.$transaction([
         prisma.user.update({
           where: { id: userId },
           data: {
-            coinBalance: { increment: user.coinBalance === 0 ? 100 : 0 },
-            creditBalance: 100,
+            coinBalance: { increment: creditToAdd },
+            creditBalance: WELCOME_CHAT_COINS,
           },
         }),
         prisma.coinTransaction.create({
           data: {
             userId,
             type: CoinTransactionType.WELCOME_CREDIT,
-            amount: 100,
-            balanceAfter: Math.max(100, user.coinBalance),
-            description: "Welcome credit, for meetups & chats",
+            amount: WELCOME_CHAT_COINS,
+            balanceAfter: Math.max(WELCOME_CHAT_COINS, user.coinBalance),
+            description: "Welcome bonus (+50 coins for in-app chats only)",
           },
         }),
       ]);
@@ -149,7 +135,7 @@ export async function getWalletDetails(userId: string) {
     }),
   ]);
 
-  const referralEarnings = completedMeetupsCount * 100;
+  const referralEarnings = completedMeetupsCount * REFERRAL_CHAT_COINS;
 
   // Check if first topup
   const topupCount = await prisma.coinTransaction.count({

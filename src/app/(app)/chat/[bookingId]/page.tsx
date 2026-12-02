@@ -339,7 +339,7 @@ export default function ChatRoomPage() {
                 <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
                 <span>
                   {!isHostViewer
-                    ? "Meetup Accepted · 10 Coins per sent message (uses your 100 bonus coins first)."
+                    ? "Meetup Accepted · 10 Coins per sent message (50 free chat coins on signup)."
                     : "Meetup Accepted · Replies are unlocked and contact-shielded."}
                 </span>
               </div>
@@ -442,6 +442,22 @@ export default function ChatRoomPage() {
             </div>
           ) : (
             <>
+              {booking && currentUserId === booking.memberId && (user?.coinBalance ?? 0) <= 20 && (user?.coinBalance ?? 0) >= 10 && (
+                <div className="border-t-2 border-ink bg-sunny/60 px-4 py-2 text-xs font-bold text-ink flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5">
+                    <Coins className="h-3.5 w-3.5 shrink-0" />
+                    Running low: {user?.coinBalance ?? 0} chat coins left ({Math.floor((user?.coinBalance ?? 0) / 10)} message{(user?.coinBalance ?? 0) >= 20 ? "s" : ""} left).
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsTopupModalOpen(true)}
+                    className="rounded-lg border-2 border-ink bg-white px-2.5 py-1 text-[10px] font-black uppercase shadow-brutal-xs hover:bg-lime cursor-pointer shrink-0"
+                  >
+                    Top Up for Chats →
+                  </button>
+                </div>
+              )}
+
               {preflightWarning && (
                 <div className="border-t-2 border-ink bg-danger/10 px-4 py-1.5 text-xs font-bold text-danger">
                   {preflightWarning}

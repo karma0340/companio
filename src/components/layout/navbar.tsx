@@ -259,7 +259,12 @@ export function Navbar() {
                   className="flex items-center gap-1.5 rounded-xl border-brutal bg-[#D4F7A5] px-2.5 py-1.5 text-xs font-black text-ink shadow-brutal-xs hover:bg-[#c3ec8d] btn-press"
                 >
                   <Coins className="h-3.5 w-3.5 text-ink" />
-                  <span>{user?.coinBalance ?? 100} Coins</span>
+                  <span>{user?.coinBalance ?? 50} Coins</span>
+                  {(user?.coinBalance ?? 50) <= 20 && (
+                    <span className="rounded bg-sunny px-1 py-0.2 text-[9px] font-black uppercase border border-ink">
+                      Low
+                    </span>
+                  )}
                 </Link>
 
                 {/* Notifications & Offers Bell */}
@@ -500,7 +505,7 @@ export function Navbar() {
                         <span>Wallet &amp; Coins</span>
                       </div>
                       <span className="text-[10px] font-mono font-black bg-[#D4F7A5] px-1.5 py-0.5 rounded border border-ink">
-                        {user?.coinBalance ?? 100}
+                        {user?.coinBalance ?? 50}
                       </span>
                     </Link>
 

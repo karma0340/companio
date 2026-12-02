@@ -95,27 +95,36 @@ export function BookingDetailDrawer({
 
           <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
             <div className="rounded-xl border border-[#141414] bg-[#FFF8EE] p-2.5">
-              <div className="font-bold text-[#5C5954]">Total Paid</div>
+              <div className="font-bold text-[#5C5954]">Member Paid (100%)</div>
               <div className="mt-0.5 font-mono text-sm font-black tabular-nums">
-                ₹{Math.round(booking.totalAmount).toLocaleString("en-IN")}
+                ₹{booking.totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
               </div>
             </div>
             <div className="rounded-xl border border-[#141414] bg-[#C6F432]/40 p-2.5">
-              <div className="font-bold text-[#5C5954]">Host Share (70%)</div>
-              <div className="mt-0.5 font-mono text-sm font-black tabular-nums">
-                ₹{Math.round(booking.companionFee).toLocaleString("en-IN")}
+              <div className="font-bold text-[#5C5954]">Give to Host (70%)</div>
+              <div className="mt-0.5 font-mono text-sm font-black tabular-nums text-[#166534]">
+                ₹{booking.companionFee.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] truncate text-[#141414]">
+                {booking.hostUpiId || "No UPI set"}
               </div>
             </div>
             <div className="rounded-xl border border-[#141414] bg-[#FFF8EE] p-2.5">
-              <div className="font-bold text-[#5C5954]">Platform Fee</div>
+              <div className="font-bold text-[#5C5954]">We Keep (30%)</div>
               <div className="mt-0.5 font-mono text-sm font-black tabular-nums">
-                ₹{Math.round(booking.platformFee).toLocaleString("en-IN")}
+                ₹{booking.platformShare30.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-[#5C5954]">
+                Net: ₹{Math.round(booking.platformFee)} + GST ₹{Math.round(booking.gstAmount)}
               </div>
             </div>
             <div className="rounded-xl border border-[#141414] bg-[#FFF8EE] p-2.5">
-              <div className="font-bold text-[#5C5954]">GST</div>
-              <div className="mt-0.5 font-mono text-sm font-black tabular-nums">
-                ₹{Math.round(booking.gstAmount).toLocaleString("en-IN")}
+              <div className="font-bold text-[#5C5954]">Payout Stage</div>
+              <div className="mt-0.5 font-mono text-xs font-black text-[#141414]">
+                {booking.payoutStage.replace(/_/g, " ")}
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-[#5C5954]">
+                Rzp Est: ~₹{Math.round(booking.estimatedGatewayFee)}
               </div>
             </div>
           </div>

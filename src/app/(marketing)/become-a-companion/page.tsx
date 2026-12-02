@@ -38,15 +38,15 @@ export default function BecomeACompanionPage() {
   const faqs = [
     {
       q: 'Who can become a host?',
-      a: 'Anyone aged 18+ who is friendly, reliable, and excited to share public activities like coffee chats, gym workouts, or city walks. You simply verify your Indian mobile number via live SMS OTP, set your public profile photo, and complete the one-time INR 113 registration. Zero Aadhaar or government ID uploads required.',
+      a: `Anyone aged 18+ who is friendly, reliable, and excited to share public activities like coffee chats, gym workouts, or city walks. You simply verify your Indian mobile number via live SMS OTP, set your public profile photo, and complete the one-time INR ${HOST_REGISTRATION_FEE.totalPrice} registration. Zero Aadhaar or government ID uploads required.`,
     },
     {
       q: 'How does the 70-30 payout split work?',
-      a: 'With our unified INR 113 Verified Host Registration, every Host receives the exact same transparent 70-30 split: you take home 70% of your meetup fee directly into your Host Earnings Wallet upon session completion, while 30% covers statutory GST, Razorpay processing charges, 24/7 SOS & escrow infrastructure, and platform revenue.',
+      a: `With our unified INR ${HOST_REGISTRATION_FEE.totalPrice} one-time Host Registration, every Host receives the exact same transparent 70-30 split on bookings: you take home 70% of every meetup fee directly into your Host Earnings Wallet upon completion, while 30% covers statutory GST, Razorpay processing charges, 24/7 SOS & escrow infrastructure, and platform revenue.`,
     },
     {
-      q: 'Why is there a INR 113 Host Registration fee?',
-      a: 'We charge a single transparent INR 113 total onboarding fee (INR 99.50 host registration charges + INR 13.50 all due taxes & gateway processing) to keep the directory spam-free, activate your Verified Host listing for a full year, and credit +100 Bonus Chat Coins.',
+      q: `Why is there a INR ${HOST_REGISTRATION_FEE.totalPrice} Host Registration fee?`,
+      a: `We charge a one-time INR ${HOST_REGISTRATION_FEE.totalPrice} onboarding fee (INR ${HOST_REGISTRATION_FEE.basePrice.toFixed(2)} registration + INR ${HOST_REGISTRATION_FEE.taxesAndCharges.toFixed(2)} GST) to keep the directory spam-free and activate your Verified Host listing on /explore.`,
     },
     {
       q: 'How and when do I get paid?',
@@ -126,15 +126,15 @@ export default function BecomeACompanionPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border-brutal bg-pink text-ink font-display text-lg font-black shadow-brutal-sm">
                   3
                 </div>
-                <h3 className="font-display text-lg font-black text-ink">Complete INR 113 registration &amp; earn 70%</h3>
+                <h3 className="font-display text-lg font-black text-ink">Complete INR {HOST_REGISTRATION_FEE.totalPrice} registration &amp; earn 70%</h3>
                 <p className="font-body text-xs text-ink-soft leading-relaxed">
-                  Pay one-time INR 99.50 + INR 13.50 due taxes (INR 113 total), pledge 100% platonic public-venue meetups, and take home 70% of every completed booking to UPI.
+                  Pay one-time INR {HOST_REGISTRATION_FEE.basePrice.toFixed(2)} + INR {HOST_REGISTRATION_FEE.taxesAndCharges.toFixed(2)} GST (INR {HOST_REGISTRATION_FEE.totalPrice} total), pledge 100% platonic public-venue meetups, and take home 70% of every completed booking to UPI.
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Transparent INR 113 Host Registration Card */}
+          {/* Transparent INR 149 Host Registration Card */}
           <div className="space-y-8">
             <div className="text-center space-y-2 max-w-2xl mx-auto">
               <Badge variant="lavender" size="sm">
@@ -216,8 +216,8 @@ export default function BecomeACompanionPage() {
                       className="w-full rounded-2xl border-2 border-ink bg-ink text-white py-3.5 px-6 font-display text-sm font-black uppercase tracking-wider shadow-brutal-sm hover:bg-black transition cursor-pointer"
                     >
                       {isAuthenticated
-                        ? 'Apply with Your Verified Number (INR 113 Total) ->'
-                        : 'Verify Mobile Once & Become a Host (INR 113 Total) ->'}
+                        ? `Apply with Your Verified Number (INR ${HOST_REGISTRATION_FEE.totalPrice} Total) ->`
+                        : `Verify Mobile Once & Become a Host (INR ${HOST_REGISTRATION_FEE.totalPrice} Total) ->`}
                     </button>
                   </Link>
                 </div>

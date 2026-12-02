@@ -35,6 +35,7 @@ import { triggerCelebration } from '@/components/ui/celebration';
 import { processAvatarUploadFile } from '@/lib/image-upload';
 import { HostAvatar } from '@/components/ui/host-avatar';
 import { getGenderMeta, getHostInitial, isCustomHostPhoto } from '@/lib/avatar';
+import { HOST_REGISTRATION_FEE } from '@/lib/data';
 
 interface HostProfileData {
   id: string;
@@ -616,7 +617,7 @@ export default function CompanionDashboardPage() {
             <h1 className="font-display text-3xl font-black text-ink">Activate Your Host Studio</h1>
             <p className="text-xs sm:text-sm font-semibold text-ink/70 leading-relaxed">
               Your verified account does not have an active Host profile yet. Complete the 3-step Host onboarding
-              (INR 99.50 + INR 13.50 due taxes = INR 113 total) to start earning a flat 70% payout on every meetup.
+              (INR {HOST_REGISTRATION_FEE.basePrice.toFixed(2)} + INR {HOST_REGISTRATION_FEE.taxesAndCharges.toFixed(2)} GST = INR {HOST_REGISTRATION_FEE.totalPrice} one-time) to start earning a flat 70% payout on every meetup.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
               <Link

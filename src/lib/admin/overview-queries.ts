@@ -1,4 +1,40 @@
 import { prisma } from "@/lib/prisma";
+import { getBookingMoneySplit } from "@/lib/escrow";
+import { getHostWalletSummary } from "@/lib/payouts";
+
+export interface OverviewFinancialSummary {
+  totalCashReceived: number;
+  bookingsTotal100: number;
+  bookingsCount: number;
+  bookingsHostShare70: number;
+  bookingsPlatformShare30: number;
+  bookingsNetFee: number;
+  bookingsGstInside30: number;
+  heldBookingsAmount100: number;
+  heldBookingsCount: number;
+  heldHostShare70: number;
+  heldPlatformShare30: number;
+  earnedBookingsAmount100: number;
+  earnedBookingsCount: number;
+  earnedHostShare70: number;
+  earnedPlatformShare30: number;
+  hostRegistrationsTotal: number;
+  hostRegistrationsCount: number;
+  passesTotal: number;
+  passesCount: number;
+  coinTopupsTotal: number;
+  coinTopupsCount: number;
+  penaltiesTotal: number;
+  refundedTotal: number;
+  earnedPlatformTotal: number;
+  totalPaidToHosts: number;
+  hostWalletsOwedTotal: number;
+  hostReadyToPayNow: number;
+  hostT2HoldAmount: number;
+  totalGstInsideRevenue: number;
+  estimatedGatewayFee: number;
+  estimatedNetCashInBank: number;
+}
 
 export interface OverviewMetrics {
   totalGmv: number;
@@ -19,6 +55,9 @@ export interface OverviewMetrics {
   genuineHostsCount: number;
   seededHostsCount: number;
   totalUsersCount: number;
+  financialSummary: OverviewFinancialSummary;
+  testBookingsCount: number;
+  testBookingsTotal: number;
   revenueChartPoints: Array<{
     label: string;
     amount: number;
@@ -36,10 +75,13 @@ export interface OverviewMetrics {
     bookingNumber: string;
     memberName: string;
     hostName: string;
+    hostUpiId: string | null;
     activityTitle: string;
     cityName: string;
     scheduledDate: string;
     totalAmount: number;
+    hostShare70: number;
+    platformShare30: number;
     status: string;
     escrowStatus: string;
   }>;
@@ -60,6 +102,16 @@ const REAL_BOOKING_WHERE = {
   },
 };
 
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function isMockPayment(paymentId?: string | null, isTestFlag?: boolean): boolean {
+  if (isTestFlag) return true;
+  const pid = (paymentId || "").trim().toLowerCase();
+  return pid.startsWith("pay_mock_") || pid.startsWith("order_dev_");
+}
+
 export async function getOverviewMetrics(): Promise<OverviewMetrics> {
   const now = new Date();
   const fourteenDaysAgo = new Date(now);
@@ -67,8 +119,7 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
   fourteenDaysAgo.setHours(0, 0, 0, 0);
 
   const [
-    paidBookingsAgg,
-    escrowHeldAgg,
+    allRealBookings,
     pendingBookingsCount,
     completedMeetupsCount,
     totalBookingsCount,
@@ -81,29 +132,26 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
     genuineHostsCount,
     seededHostsCount,
     totalUsersCount,
-    passRevenueAgg,
+    activePassesRaw,
+    allCashTxsRaw,
+    walletHostsRaw,
     recentChartBookings,
     cities,
     recentBookingsRaw,
     pendingCashoutsRaw,
   ] = await Promise.all([
-    prisma.booking.aggregate({
-      where: {
-        ...REAL_BOOKING_WHERE,
-        escrowStatus: { in: ["HELD_IN_ESCROW", "RELEASED_TO_HOST"] },
-      },
-      _sum: {
+    prisma.booking.findMany({
+      where: REAL_BOOKING_WHERE,
+      select: {
+        id: true,
         totalAmount: true,
+        companionFee: true,
         platformFee: true,
+        gstAmount: true,
+        razorpayPaymentId: true,
+        status: true,
+        escrowStatus: true,
       },
-    }),
-    prisma.booking.aggregate({
-      where: {
-        ...REAL_BOOKING_WHERE,
-        escrowStatus: "HELD_IN_ESCROW",
-      },
-      _sum: { totalAmount: true },
-      _count: { id: true },
     }),
     prisma.booking.count({
       where: {
@@ -158,9 +206,37 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
       where: { user: { isSeeded: true } },
     }),
     prisma.user.count(),
-    prisma.accessPass.aggregate({
+    prisma.accessPass.findMany({
       where: { status: "ACTIVE" },
-      _sum: { pricePaid: true },
+      select: { pricePaid: true, razorpayPaymentId: true },
+    }),
+    prisma.transaction.findMany({
+      where: {
+        type: {
+          in: [
+            "HOST_REGISTRATION",
+            "COIN_TOPUP",
+            "CANCELLATION_PENALTY",
+            "WALLET_CASHOUT",
+            "ESCROW_DEPOSIT",
+          ],
+        },
+      },
+      select: {
+        type: true,
+        status: true,
+        amount: true,
+        feeAmount: true,
+        netAmount: true,
+        gatewayTransactionId: true,
+        isTest: true,
+      },
+    }),
+    prisma.companion.findMany({
+      where: {
+        user: { isSeeded: false, walletBalance: { gt: 0 } },
+      },
+      select: { userId: true, user: { select: { walletBalance: true } } },
     }),
     prisma.booking.findMany({
       where: {
@@ -195,10 +271,13 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
         bookingNumber: true,
         scheduledDate: true,
         totalAmount: true,
+        companionFee: true,
+        platformFee: true,
+        gstAmount: true,
         status: true,
         escrowStatus: true,
         member: { select: { name: true, phone: true } },
-        companion: { select: { displayName: true } },
+        companion: { select: { displayName: true, upiId: true } },
         activity: { select: { title: true } },
         city: { select: { name: true } },
       },
@@ -220,6 +299,157 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
     }),
   ]);
 
+  // Multi-source accounting reconciliation
+  const paidBookings = allRealBookings.filter(
+    (b) => b.escrowStatus === "HELD_IN_ESCROW" || b.escrowStatus === "RELEASED_TO_HOST"
+  );
+  const testBookings = paidBookings.filter((b) => isMockPayment(b.razorpayPaymentId));
+  const testBookingsCount = testBookings.length;
+  const testBookingsTotal = round2(testBookings.reduce((s, b) => s + Number(b.totalAmount), 0));
+
+  let bookingsTotal100 = 0;
+  let bookingsHostShare70 = 0;
+  let bookingsPlatformShare30 = 0;
+  let bookingsNetFee = 0;
+  let bookingsGstInside30 = 0;
+  let heldBookingsAmount100 = 0;
+  let heldBookingsCount = 0;
+  let heldHostShare70 = 0;
+  let heldPlatformShare30 = 0;
+  let earnedBookingsAmount100 = 0;
+  let earnedBookingsCount = 0;
+  let earnedHostShare70 = 0;
+  let earnedPlatformShare30 = 0;
+
+  for (const b of paidBookings) {
+    const split = getBookingMoneySplit({
+      totalAmount: Number(b.totalAmount),
+      companionFee: Number(b.companionFee),
+      platformFee: Number(b.platformFee),
+      gstAmount: Number(b.gstAmount),
+    });
+    bookingsTotal100 += split.total;
+    bookingsHostShare70 += split.hostShare70;
+    bookingsPlatformShare30 += split.platformShare30;
+    bookingsNetFee += split.netPlatformFee;
+    bookingsGstInside30 += split.gstInside30;
+
+    if (b.escrowStatus === "HELD_IN_ESCROW") {
+      heldBookingsAmount100 += split.total;
+      heldBookingsCount += 1;
+      heldHostShare70 += split.hostShare70;
+      heldPlatformShare30 += split.platformShare30;
+    } else if (b.escrowStatus === "RELEASED_TO_HOST") {
+      earnedBookingsAmount100 += split.total;
+      earnedBookingsCount += 1;
+      earnedHostShare70 += split.hostShare70;
+      earnedPlatformShare30 += split.platformShare30;
+    }
+  }
+
+  let hostRegistrationsTotal = 0;
+  let hostRegistrationsCount = 0;
+  let hostRegistrationsGst = 0;
+  let coinTopupsTotal = 0;
+  let coinTopupsCount = 0;
+  let coinTopupsGst = 0;
+  let penaltiesTotal = 0;
+  let totalPaidToHosts = 0;
+  let refundedTotal = 0;
+
+  for (const t of allCashTxsRaw) {
+    const amt = Number(t.amount || 0);
+    const fee = Number(t.feeAmount || 0);
+    if (t.type === "HOST_REGISTRATION" && t.status === "SUCCESS") {
+      hostRegistrationsTotal += amt;
+      hostRegistrationsCount += 1;
+      hostRegistrationsGst += fee > 0 ? fee : round2(amt - amt / 1.18);
+    } else if (t.type === "COIN_TOPUP" && t.status === "SUCCESS") {
+      coinTopupsTotal += amt;
+      coinTopupsCount += 1;
+      coinTopupsGst += fee > 0 ? fee : round2(amt - amt / 1.18);
+    } else if (t.type === "CANCELLATION_PENALTY" && t.status === "SUCCESS") {
+      penaltiesTotal += amt;
+    } else if (t.type === "WALLET_CASHOUT" && t.status === "SUCCESS") {
+      totalPaidToHosts += amt;
+    } else if (t.type === "ESCROW_DEPOSIT" && t.status === "REFUNDED") {
+      refundedTotal += amt;
+    }
+  }
+
+  const passesTotal = round2(activePassesRaw.reduce((s, p) => s + Number(p.pricePaid || 0), 0));
+  const passesCount = activePassesRaw.length;
+  const passesGst = round2(passesTotal - passesTotal / 1.18);
+
+  const walletSummaries = await Promise.all(
+    walletHostsRaw.map((h) => getHostWalletSummary(h.userId))
+  );
+  const hostWalletsOwedTotal = round2(
+    walletHostsRaw.reduce((s, h) => s + Number(h.user.walletBalance || 0), 0)
+  );
+  const hostReadyToPayNow = round2(
+    walletSummaries.reduce((s, w) => s + w.withdrawableBalance, 0)
+  );
+  const hostT2HoldAmount = round2(
+    walletSummaries.reduce((s, w) => s + w.pendingSettlementBalance, 0)
+  );
+
+  const totalCashReceived = round2(
+    bookingsTotal100 +
+      hostRegistrationsTotal +
+      passesTotal +
+      coinTopupsTotal +
+      penaltiesTotal
+  );
+  const earnedPlatformTotal = round2(
+    earnedPlatformShare30 +
+      hostRegistrationsTotal +
+      passesTotal +
+      coinTopupsTotal +
+      penaltiesTotal
+  );
+  const totalGstInsideRevenue = round2(
+    bookingsGstInside30 + hostRegistrationsGst + passesGst + coinTopupsGst
+  );
+  const estimatedGatewayFee = round2(totalCashReceived * 0.0236);
+  const estimatedNetCashInBank = round2(
+    totalCashReceived - totalPaidToHosts - estimatedGatewayFee
+  );
+
+  const financialSummary: OverviewFinancialSummary = {
+    totalCashReceived,
+    bookingsTotal100: round2(bookingsTotal100),
+    bookingsCount: paidBookings.length,
+    bookingsHostShare70: round2(bookingsHostShare70),
+    bookingsPlatformShare30: round2(bookingsPlatformShare30),
+    bookingsNetFee: round2(bookingsNetFee),
+    bookingsGstInside30: round2(bookingsGstInside30),
+    heldBookingsAmount100: round2(heldBookingsAmount100),
+    heldBookingsCount,
+    heldHostShare70: round2(heldHostShare70),
+    heldPlatformShare30: round2(heldPlatformShare30),
+    earnedBookingsAmount100: round2(earnedBookingsAmount100),
+    earnedBookingsCount,
+    earnedHostShare70: round2(earnedHostShare70),
+    earnedPlatformShare30: round2(earnedPlatformShare30),
+    hostRegistrationsTotal: round2(hostRegistrationsTotal),
+    hostRegistrationsCount,
+    passesTotal,
+    passesCount,
+    coinTopupsTotal: round2(coinTopupsTotal),
+    coinTopupsCount,
+    penaltiesTotal: round2(penaltiesTotal),
+    refundedTotal: round2(refundedTotal),
+    earnedPlatformTotal,
+    totalPaidToHosts: round2(totalPaidToHosts),
+    hostWalletsOwedTotal,
+    hostReadyToPayNow,
+    hostT2HoldAmount,
+    totalGstInsideRevenue,
+    estimatedGatewayFee,
+    estimatedNetCashInBank,
+  };
+
   // Build dense 14-day series
   const dayMap = new Map<string, { label: string; amount: number; count: number }>();
   for (let i = 0; i < 14; i++) {
@@ -240,11 +470,11 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
   }
 
   return {
-    totalGmv: Number(paidBookingsAgg._sum.totalAmount || 0),
-    platformRevenue30Pct: Number(paidBookingsAgg._sum.platformFee || 0),
-    passRevenue: Number(passRevenueAgg._sum.pricePaid || 0),
-    escrowHeldAmount: Number(escrowHeldAgg._sum.totalAmount || 0),
-    escrowHeldCount: escrowHeldAgg._count.id || 0,
+    totalGmv: totalCashReceived,
+    platformRevenue30Pct: round2(bookingsPlatformShare30),
+    passRevenue: passesTotal,
+    escrowHeldAmount: round2(heldBookingsAmount100),
+    escrowHeldCount: heldBookingsCount,
     pendingBookingsCount,
     completedMeetupsCount,
     totalBookingsCount,
@@ -258,6 +488,9 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
     genuineHostsCount,
     seededHostsCount,
     totalUsersCount,
+    financialSummary,
+    testBookingsCount,
+    testBookingsTotal,
     revenueChartPoints: Array.from(dayMap.values()),
     cityHubs: cities.map((c) => ({
       id: c.id,
@@ -266,18 +499,29 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
       bookingsCount: c._count.bookings,
       isActive: c.isActive,
     })),
-    recentBookings: recentBookingsRaw.map((b) => ({
-      id: b.id,
-      bookingNumber: b.bookingNumber,
-      memberName: b.member.name || b.member.phone || "Member",
-      hostName: b.companion.displayName,
-      activityTitle: b.activity.title,
-      cityName: b.city.name,
-      scheduledDate: b.scheduledDate.toISOString(),
-      totalAmount: Number(b.totalAmount),
-      status: b.status,
-      escrowStatus: b.escrowStatus,
-    })),
+    recentBookings: recentBookingsRaw.map((b) => {
+      const split = getBookingMoneySplit({
+        totalAmount: Number(b.totalAmount),
+        companionFee: Number(b.companionFee),
+        platformFee: Number(b.platformFee),
+        gstAmount: Number(b.gstAmount),
+      });
+      return {
+        id: b.id,
+        bookingNumber: b.bookingNumber,
+        memberName: b.member.name || b.member.phone || "Member",
+        hostName: b.companion.displayName,
+        hostUpiId: b.companion.upiId,
+        activityTitle: b.activity.title,
+        cityName: b.city.name,
+        scheduledDate: b.scheduledDate.toISOString(),
+        totalAmount: split.total,
+        hostShare70: split.hostShare70,
+        platformShare30: split.platformShare30,
+        status: b.status,
+        escrowStatus: b.escrowStatus,
+      };
+    }),
     pendingCashouts: pendingCashoutsRaw.map((tx) => ({
       id: tx.id,
       hostName: tx.user.name || tx.user.phone || "Host",

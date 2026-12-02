@@ -57,7 +57,7 @@ export async function GET() {
         emergencyContact: user.emergencyContact || "",
         onboardingCompleted: Boolean(user.onboardingCompleted),
         isUnlocked: Boolean(user.isUnlocked) || user.passes.length > 0,
-        coinBalance: user.coinBalance ?? 100,
+        coinBalance: user.coinBalance ?? 50,
       },
     });
   } catch (error) {
@@ -221,8 +221,8 @@ export async function POST(req: NextRequest) {
           bio: bio || null,
           emergencyContact: emergencyContact || null,
           onboardingCompleted: true,
-          coinBalance: 100,
-          creditBalance: 100,
+          coinBalance: 50,
+          creditBalance: 50,
           referralCode: generateReferralCode(),
           referredById: referredById || null,
         },

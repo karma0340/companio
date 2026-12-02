@@ -54,3 +54,35 @@ export function calculateEscrowBreakdown(
     platformSharePercent: 30,
   };
 }
+
+export function getBookingMoneySplit(params: {
+  totalAmount: number;
+  companionFee?: number | null;
+  platformFee?: number | null;
+  gstAmount?: number | null;
+}) {
+  const total = Math.max(0, Number(params.totalAmount) || 0);
+  const hostShare70 =
+    params.companionFee != null && Number(params.companionFee) > 0
+      ? Math.round(Number(params.companionFee) * 100) / 100
+      : Math.round(total * HOST_SHARE_RATIO * 100) / 100;
+  const platformShare30 = Math.round((total - hostShare70) * 100) / 100;
+  const gstInside30 =
+    params.gstAmount != null && Number(params.gstAmount) > 0
+      ? Math.round(Number(params.gstAmount) * 100) / 100
+      : Math.round((platformShare30 - platformShare30 / 1.18) * 100) / 100;
+  const netPlatformFee =
+    params.platformFee != null && Number(params.platformFee) > 0
+      ? Math.round(Number(params.platformFee) * 100) / 100
+      : Math.round((platformShare30 - gstInside30) * 100) / 100;
+  const estimatedGatewayFee = Math.round(total * 0.0236 * 100) / 100;
+
+  return {
+    total,
+    hostShare70,
+    platformShare30,
+    netPlatformFee,
+    gstInside30,
+    estimatedGatewayFee,
+  };
+}

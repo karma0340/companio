@@ -15,10 +15,10 @@ interface CoinTopupModalProps {
 }
 
 const PRESET_AMOUNTS = [
-  { coins: 50, inr: 50, label: 'Starter' },
-  { coins: 100, inr: 100, label: 'Most Popular', bonus: '+20% First Topup' },
-  { coins: 200, inr: 200, label: 'Chat Pack' },
-  { coins: 500, inr: 500, label: 'Power User', bonus: '+5% Bonus' },
+  { coins: 50, inr: 50, label: '5 Messages' },
+  { coins: 100, inr: 100, label: '10 Messages' },
+  { coins: 200, inr: 200, label: 'Popular (20 Msgs)' },
+  { coins: 500, inr: 500, label: '50 Messages' },
 ];
 
 export function CoinTopupModal({
@@ -202,9 +202,7 @@ export function CoinTopupModal({
                   </div>
                   <div className="mt-2 flex justify-between items-baseline">
                     <span className="text-xs font-bold">₹{p.inr}</span>
-                    {p.bonus && (
-                      <span className="text-[10px] font-bold text-emerald-500">{p.bonus}</span>
-                    )}
+                    <span className="text-[10px] font-bold text-ink-soft">For Chats Only</span>
                   </div>
                 </div>
               );

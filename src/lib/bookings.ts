@@ -780,7 +780,7 @@ export async function completeSession(
           const { creditCoins } = await import("@/lib/wallet");
           await creditCoins({
             userId: referrer.id,
-            amount: 100,
+            amount: 50,
             type: "REFERRAL_BONUS" as any,
             description: `Referral reward: ${member.name || "Your friend"} completed their first meetup!`,
             referenceId: booking.id,

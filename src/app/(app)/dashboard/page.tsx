@@ -46,6 +46,7 @@ import { AvatarVector, GenderType } from '@/components/ui/avatar-vector';
 import { HostAvatar } from '@/components/ui/host-avatar';
 import { CoinTopupModal } from '@/components/chat/coin-topup-modal';
 import { fetchLiveBookings, BookingDisplayItem } from '@/app/actions/getBookings';
+import { HOST_REGISTRATION_FEE } from '@/lib/data';
 
 type DashboardTab =
   | 'overview'
@@ -457,22 +458,31 @@ function DashboardContent() {
 
               {/* Chat Coin Balance */}
               <div className="rounded-2xl border-2 border-ink bg-white p-5 shadow-brutal space-y-2">
-                <span className="text-[10px] font-black uppercase text-ink-muted">Chat Coins</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase text-ink-muted">Chat Coins</span>
+                  {(user?.coinBalance ?? 50) <= 20 && (
+                    <span className="rounded-full border border-ink bg-sunny px-2 py-0.5 text-[9px] font-black uppercase text-ink">
+                      Low Balance
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <div className="font-display text-lg font-black text-ink">
-                    {user?.coinBalance ?? 100} Coins
+                    {user?.coinBalance ?? 50} Coins
                   </div>
-                  <span className="text-[10px] font-bold text-ink-muted font-mono">1 Coin = ₹1</span>
+                  <span className="text-[10px] font-bold text-ink-muted font-mono">₹1 = 1 Coin</span>
                 </div>
                 <p className="text-xs text-ink-soft">
-                  Coins power in-app direct messaging with hosts.
+                  {(user?.coinBalance ?? 50) <= 20
+                    ? `Only ${Math.floor((user?.coinBalance ?? 50) / 10)} chat messages left. Top up to keep messaging.`
+                    : 'Used strictly for in-app chats with hosts (10 coins/message).'}
                 </p>
                 <button
                   type="button"
                   onClick={() => setIsCoinTopupOpen(true)}
-                  className="text-xs font-black text-ink underline pt-1 block"
+                  className="text-xs font-black text-ink underline pt-1 block cursor-pointer"
                 >
-                  + Recharge Coins →
+                  + Top Up Chat Coins →
                 </button>
               </div>
 
@@ -614,10 +624,12 @@ function DashboardContent() {
                 <Coins className="h-5 w-5 text-ink" />
                 <div>
                   <div className="font-display text-base font-black text-ink">
-                    {user?.coinBalance ?? 100} Coins Available
+                    {user?.coinBalance ?? 50} Chat Coins Left
                   </div>
                   <div className="text-xs font-bold text-ink-soft">
-                    Shielded in-app chat opens automatically once your meetup booking is accepted.
+                    {(user?.coinBalance ?? 50) <= 20
+                      ? 'Running low — recharge chat coins (₹1 = 1 Coin) so your messages never stop.'
+                      : 'Shielded in-app chat opens automatically once your meetup booking is accepted.'}
                   </div>
                 </div>
               </div>
@@ -1072,7 +1084,7 @@ function DashboardContent() {
                   Want to host meetups too?
                 </h3>
                 <p className="text-xs font-bold text-ink-soft">
-                  Register as a Verified Host with your existing phone number (INR 99.50 fee + INR 13.50 taxes = INR 113 total), and earn 70% fixed on every booking.
+                  Register once as a Verified Host with your existing phone number (INR {HOST_REGISTRATION_FEE.basePrice.toFixed(2)} + INR {HOST_REGISTRATION_FEE.taxesAndCharges.toFixed(2)} GST = INR {HOST_REGISTRATION_FEE.totalPrice} total), and earn 70% fixed on every booking.
                 </p>
                 <div>
                   <Link

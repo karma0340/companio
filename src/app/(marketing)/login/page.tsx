@@ -389,7 +389,7 @@ function LoginContent() {
                       Signed in as {user.name || memberProfile?.fullName || 'Member'}
                     </span>
                     <span className="font-mono text-[11px] font-bold text-ink-muted block truncate">
-                      {user.phone ? `+91 ${user.phone.replace('+91', '')}` : user.email || 'Account'} · {user.coinBalance ?? 100} Coins
+                      {user.phone ? `+91 ${user.phone.replace('+91', '')}` : user.email || 'Account'} · {user.coinBalance ?? 50} Chat Coins
                     </span>
                   </div>
                 </div>
@@ -500,7 +500,7 @@ function LoginContent() {
                         Welcome back, {profileCheck.memberName || 'Member'}!
                       </span>
                       <span className="text-[10px] font-bold text-ink-soft">
-                        Account Recognized · {profileCheck.coinBalance ?? 100} Coins Active
+                        Account Recognized · {profileCheck.coinBalance ?? 50} Chat Coins Active
                       </span>
                     </div>
                   </div>
@@ -522,12 +522,12 @@ function LoginContent() {
                         New Member Account
                       </span>
                       <span className="text-[10px] font-bold text-ink-soft">
-                        Enter verification code to get 100 Free Welcome Coins on signup!
+                        Enter verification code to get 50 Welcome Chat Coins on signup!
                       </span>
                     </div>
                   </div>
                   <Badge variant="sunny" size="sm">
-                    +100 Coins
+                    +50 Chat Coins
                   </Badge>
                 </div>
               ) : null}
@@ -621,7 +621,7 @@ function LoginContent() {
                       className="w-full rounded-xl border-2 border-ink bg-white px-3 py-2 font-mono text-xs font-black text-ink uppercase focus:outline-none focus:shadow-brutal-xs"
                     />
                     <span className="text-[10px] font-bold text-ink-soft block leading-tight">
-                      Enter a friend&apos;s code to connect accounts. They earn 100 coins once you complete your first meetup!
+                      Enter a friend&apos;s code to connect accounts. They earn 50 chat coins once you complete your first meetup!
                     </span>
                   </div>
                 )}
@@ -646,7 +646,7 @@ function LoginContent() {
                   ? 'Send Sign-In Code →'
                   : intent === 'host'
                   ? 'Send Code to Apply as Host →'
-                  : 'Send Code to Register (+100 Coins) →'}
+                  : 'Send Code to Register (+50 Chat Coins) →'}
               </Button>
             </form>
 

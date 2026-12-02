@@ -56,6 +56,7 @@ enum TransactionType {
   PLATFORM_FEE
   WALLET_CASHOUT
   CANCELLATION_PENALTY
+  COIN_TOPUP
 }
 
 enum HostPackTier {
@@ -148,8 +149,8 @@ model User {
   avatarUrl       String?
   role            UserRole    @default(MEMBER)
   walletBalance   Decimal     @default(0.00) @db.Decimal(10, 2)
-  coinBalance     Int         @default(100)
-  creditBalance   Decimal     @default(100.00) @db.Decimal(10, 2)
+  coinBalance     Int         @default(50)
+  creditBalance   Decimal     @default(50.00) @db.Decimal(10, 2)
   referralCode    String?     @unique
   referredById    String?
   emailVerified   Boolean     @default(false)
@@ -362,6 +363,8 @@ model Transaction {
   gateway               PaymentGateway
   gatewayTransactionId  String?
   recipientUpiId        String?
+  notes                 String?
+  isTest                Boolean           @default(false)
   failureReason         String?
   status                TransactionStatus @default(PENDING)
   createdAt             DateTime          @default(now())
@@ -395,9 +398,9 @@ model HostApplication {
   panDocUrl           String?
   selfieVideoUrl      String?
   faceMatchScore      Float?
-  registrationFee     Decimal         @default(199.00) @db.Decimal(10, 2)
-  gstAmount           Decimal         @default(0.00) @db.Decimal(10, 2)
-  totalAmountPaid     Decimal         @default(199.00) @db.Decimal(10, 2)
+  registrationFee     Decimal         @default(126.27) @db.Decimal(10, 2)
+  gstAmount           Decimal         @default(22.73) @db.Decimal(10, 2)
+  totalAmountPaid     Decimal         @default(149.00) @db.Decimal(10, 2)
   applicationFeePaid  Boolean         @default(false)
   paymentId           String?
   screeningStatus     ScreeningStatus @default(SUBMITTED)

@@ -483,3 +483,122 @@ export async function dispatchHostUpiPayout(
     createdAt: debitRes.createdAt,
   };
 }
+
+export interface AutoPayoutBatchItem {
+  userId: string;
+  hostName: string;
+  upiId: string | null;
+  amount: number;
+  status: "DISPATCHED" | "QUEUED_MANUAL" | "SKIPPED_NO_UPI" | "FAILED";
+  reference?: string;
+  error?: string;
+}
+
+export interface AutoPayoutBatchResult {
+  razorpayXConfigured: boolean;
+  scannedHosts: number;
+  dispatchedCount: number;
+  dispatchedAmount: number;
+  readyForManualCount: number;
+  readyForManualAmount: number;
+  items: AutoPayoutBatchItem[];
+}
+
+/**
+ * Automatically processes all real hosts whose completed bookings have cleared the
+ * 48h T+2 & Razorpay settlement window. Dispatches automatically via RazorpayX
+ * when configured, otherwise reports exact ready UPI amounts cleanly.
+ */
+export async function runAutomatedHostPayoutBatch(): Promise<AutoPayoutBatchResult> {
+  const hostsWithBalance = await prisma.companion.findMany({
+    where: {
+      user: {
+        isSeeded: false,
+        isSuspended: false,
+        walletBalance: { gte: 1 },
+      },
+    },
+    select: {
+      userId: true,
+      displayName: true,
+      upiId: true,
+    },
+  });
+
+  const rxEnabled = isRazorpayXConfigured();
+  const items: AutoPayoutBatchItem[] = [];
+  let dispatchedCount = 0;
+  let dispatchedAmount = 0;
+  let readyForManualCount = 0;
+  let readyForManualAmount = 0;
+
+  for (const h of hostsWithBalance) {
+    const summary = await getHostWalletSummary(h.userId);
+    const amount = summary.withdrawableBalance;
+    if (amount < 1) continue;
+
+    if (!h.upiId || !isValidUpiId(h.upiId)) {
+      items.push({
+        userId: h.userId,
+        hostName: h.displayName,
+        upiId: h.upiId,
+        amount,
+        status: "SKIPPED_NO_UPI",
+        error: "Valid host UPI ID missing",
+      });
+      continue;
+    }
+
+    if (!rxEnabled) {
+      readyForManualCount += 1;
+      readyForManualAmount = roundInr(readyForManualAmount + amount);
+      items.push({
+        userId: h.userId,
+        hostName: h.displayName,
+        upiId: h.upiId,
+        amount,
+        status: "QUEUED_MANUAL",
+      });
+      continue;
+    }
+
+    const res = await dispatchHostUpiPayout({
+      userId: h.userId,
+      amountInr: amount,
+      upiId: h.upiId,
+      narration: "Meetzy Auto T+2 Payout",
+    });
+
+    if (res.success) {
+      dispatchedCount += 1;
+      dispatchedAmount = roundInr(dispatchedAmount + amount);
+      items.push({
+        userId: h.userId,
+        hostName: h.displayName,
+        upiId: h.upiId,
+        amount,
+        status: "DISPATCHED",
+        reference: res.utr || res.payoutId || res.transactionId,
+      });
+    } else {
+      items.push({
+        userId: h.userId,
+        hostName: h.displayName,
+        upiId: h.upiId,
+        amount,
+        status: "FAILED",
+        error: res.error || "Dispatch failed",
+      });
+    }
+  }
+
+  return {
+    razorpayXConfigured: rxEnabled,
+    scannedHosts: hostsWithBalance.length,
+    dispatchedCount,
+    dispatchedAmount,
+    readyForManualCount,
+    readyForManualAmount,
+    items,
+  };
+}

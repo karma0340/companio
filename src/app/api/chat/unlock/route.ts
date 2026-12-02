@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
       success: false,
       unlocked: false,
       requiresMeetupRequest: true,
-      message: `Please request a meetup with ${companion.displayName} first. Once they accept your request, chat opens at 10 Coins per message (starting with your 100 bonus coins).`,
+      message: `Please request a meetup with ${companion.displayName} first. Once they accept your request, chat opens at 10 Coins per message (50 free chat coins on signup).`,
     });
   } catch (error) {
     console.error("[CHAT_UNLOCK_GATE_ERROR]:", error);

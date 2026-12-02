@@ -214,6 +214,11 @@ export async function createBookingAction(input: CreateBookingInput) {
       },
     });
 
+    const payRef = input.razorpayPaymentId || paymentId;
+    const isMockPay =
+      String(payRef || '').startsWith('pay_mock_') ||
+      String(orderId || '').startsWith('order_dev_');
+
     await prisma.transaction
       .create({
         data: {
@@ -224,7 +229,10 @@ export async function createBookingAction(input: CreateBookingInput) {
           feeAmount: breakdown.platformShareTotal,
           netAmount: breakdown.companionFee,
           gateway: 'RAZORPAY',
-          gatewayTransactionId: input.razorpayPaymentId || paymentId,
+          gatewayTransactionId: payRef,
+          recipientUpiId: companion.upiId || null,
+          notes: `Booking 70/30 Escrow: Host ₹${breakdown.companionFee} (${companion.upiId || 'No UPI'}) | App ₹${breakdown.platformShareTotal}`,
+          isTest: isMockPay,
           status: 'SUCCESS',
         },
       })

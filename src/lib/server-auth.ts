@@ -141,8 +141,8 @@ export async function getInitialAuthSnapshot(): Promise<InitialAuthSnapshot> {
           : null,
         passExpiresAt: (latestPass?.validUntil || dbUser.passExpiresAt)?.toISOString?.() || null,
         walletBalance: Number(dbUser.walletBalance || 0),
-        coinBalance: dbUser.coinBalance ?? 100,
-        creditBalance: Number(dbUser.creditBalance ?? 100),
+        coinBalance: dbUser.coinBalance ?? 50,
+        creditBalance: Number(dbUser.creditBalance ?? 50),
         referralCode: dbUser.referralCode,
         city: resolvedCity,
         area: resolvedArea,
@@ -212,8 +212,8 @@ export async function getInitialAuthSnapshot(): Promise<InitialAuthSnapshot> {
         activePassTier: session.activePassTier || null,
         passExpiresAt: session.passExpiresAt || null,
         walletBalance: 0,
-        coinBalance: 100,
-        creditBalance: 100,
+        coinBalance: 50,
+        creditBalance: 50,
         referralCode: null,
       };
     }

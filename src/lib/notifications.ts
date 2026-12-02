@@ -133,19 +133,19 @@ export async function getUserNotifications(userId: string): Promise<{
       });
     }
 
-    // 3. Low Coin Balance Alert (10 Coins per sent message)
-    if (user.coinBalance < 10) {
+    // 3. Low Coin Balance Alert (10 Coins per sent message — alert when running low <= 20)
+    if (user.coinBalance <= 20) {
       notifications.push({
         id: "alert_low_balance",
         type: "ALERT",
-        title: user.coinBalance === 0 ? "Zero Coin Balance" : "Low Coin Balance",
+        title: user.coinBalance < 10 ? "Out of Chat Coins" : "Low Chat Coins",
         message:
-          user.coinBalance === 0
-            ? "You have 0 coins left. Recharge coins via Razorpay (INR 1 = 1 Coin) to send chat messages (10 Coins/message)."
-            : `You have ${user.coinBalance} coins remaining. Sending a chat message requires 10 Coins.`,
-        badge: "Recharge Coins",
-        badgeVariant: "danger",
-        ctaText: "Top Up Coins →",
+          user.coinBalance < 10
+            ? `You have ${user.coinBalance} coins left. Recharge for chats (INR 1 = 1 Coin) to keep messaging (10 Coins/message).`
+            : `Only ${user.coinBalance} chat coins remaining (${Math.floor(user.coinBalance / 10)} message${user.coinBalance >= 20 ? "s" : ""} left). Top up for uninterrupted chats.`,
+        badge: "Recharge Chat Coins",
+        badgeVariant: user.coinBalance < 10 ? "danger" : "sunny",
+        ctaText: "Top Up Chat Coins →",
         ctaUrl: "/wallet",
         createdAt: new Date().toISOString(),
       });
@@ -170,8 +170,8 @@ export async function getUserNotifications(userId: string): Promise<{
           id: `tx_${tx.id}`,
           type: "TRANSACTION",
           title: "Referral Reward Credited!",
-          message: `You received +100 bonus coins because a friend completed their meetup!`,
-          badge: "+100 Coins",
+          message: `You received +50 chat coins because a friend completed their meetup!`,
+          badge: "+50 Coins",
           badgeVariant: "lime",
           ctaText: "Check Balance →",
           ctaUrl: "/wallet",
@@ -203,7 +203,7 @@ export async function getUserNotifications(userId: string): Promise<{
             id: `ref_joined_${ref.id}`,
             type: "ALERT",
             title: "New Friend Joined!",
-            message: `${ref.name || "A friend"} joined Meetzy Club using your invite code! When they complete their first meetup, you will automatically get 100 coins.`,
+            message: `${ref.name || "A friend"} joined Meetzy Club using your invite code! When they complete their first meetup, you will get 50 chat coins.`,
             badge: "Invited",
             badgeVariant: "sunny",
             ctaText: "View Invites →",
@@ -214,30 +214,11 @@ export async function getUserNotifications(userId: string): Promise<{
       });
     } catch {}
 
-    // 6. Promotional Offers
-    const priorTopups = await prisma.coinTransaction.count({
-      where: { userId, type: CoinTransactionType.TOPUP },
-    });
-
-    if (priorTopups === 0) {
-      offers.push({
-        id: "offer_first_topup",
-        type: "OFFER",
-        title: "First Top-Up Offer (+20% Bonus)",
-        message: "Get +20% bonus coins (up to 100 extra) on your very first top-up of INR 100 or more!",
-        badge: "Special Offer",
-        badgeVariant: "sunny",
-        ctaText: "Claim +20% Bonus →",
-        ctaUrl: "/wallet",
-        createdAt: new Date().toISOString(),
-      });
-    }
-
     offers.push({
       id: "offer_referral",
       type: "OFFER",
-      title: "Earn 100 Coins Per Friend",
-      message: `Share your invite code ${user.referralCode || "JOIN"}. When friends complete their first meetup, you get 100 coins!`,
+      title: "Earn 50 Chat Coins Per Friend",
+      message: `Share your invite code ${user.referralCode || "JOIN"}. When friends complete their first meetup, you get 50 chat coins!`,
       badge: "Refer & Earn",
       badgeVariant: "lime",
       ctaText: "View Referral Code →",
@@ -245,7 +226,7 @@ export async function getUserNotifications(userId: string): Promise<{
       createdAt: new Date().toISOString(),
     });
 
-    const unreadCount = notifications.length + (priorTopups === 0 ? 1 : 0);
+    const unreadCount = notifications.length;
 
     return {
       notifications,

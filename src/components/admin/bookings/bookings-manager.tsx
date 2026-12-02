@@ -154,8 +154,14 @@ export function BookingsManager({ bookings: initialBookings }: { bookings: Admin
                     <div className="font-mono text-sm font-black tabular-nums">
                       {formatInr(b.totalAmount)}
                     </div>
+                    <div className="text-[10px] font-mono font-bold text-[#166534]">
+                      To Host (70%): {formatInr(b.companionFee)}
+                    </div>
                     <div className="text-[10px] font-mono text-[#5C5954]">
-                      Host: {formatInr(b.companionFee)}
+                      App (30%): {formatInr(b.platformShare30)}
+                    </div>
+                    <div className="text-[10px] font-mono text-[#5C5954] truncate max-w-[140px]">
+                      {b.hostUpiId || "No UPI"}
                     </div>
                   </div>
                 </div>
@@ -215,6 +221,9 @@ export function BookingsManager({ bookings: initialBookings }: { bookings: Admin
                     <td className="px-4 py-3">
                       <div className="font-bold text-[#141414]">{b.memberName}</div>
                       <div className="text-xs text-[#5C5954]">Host: {b.hostName}</div>
+                      <div className="font-mono text-[11px] font-bold text-[#166534]">
+                        UPI: {b.hostUpiId || "Not set"}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#141414]">
@@ -230,9 +239,12 @@ export function BookingsManager({ bookings: initialBookings }: { bookings: Admin
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums">
-                      <div className="font-black text-[#141414]">{formatInr(b.totalAmount)}</div>
+                      <div className="font-black text-[#141414]">Paid: {formatInr(b.totalAmount)}</div>
+                      <div className="text-[11px] font-bold text-[#166534]">
+                        Host 70%: {formatInr(b.companionFee)}
+                      </div>
                       <div className="text-[11px] text-[#5C5954]">
-                        Host: {formatInr(b.companionFee)}
+                        App 30%: {formatInr(b.platformShare30)}
                       </div>
                     </td>
                     <td className="px-4 py-3">

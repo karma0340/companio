@@ -102,7 +102,7 @@ export function MessageHostModal({
           {!isAuthenticated ? (
             <div className="space-y-4">
               <p className="text-xs font-bold text-ink-soft leading-relaxed">
-                Sign in with your mobile number to receive 100 Bonus Coins and request a meetup with{' '}
+                Sign in with your mobile number to receive 50 Chat Coins and request a meetup with{' '}
                 {companionName}. Chat unlocks once your meetup request is accepted!
               </p>
               <button
@@ -113,7 +113,7 @@ export function MessageHostModal({
                 }}
                 className="w-full rounded-2xl border-2 border-ink bg-ink py-3 text-xs font-black uppercase text-white shadow-brutal-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>Sign In with OTP (+100 Bonus Coins)</span>
+                <span>Sign In with OTP (+50 Chat Coins)</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

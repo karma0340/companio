@@ -259,7 +259,7 @@ export async function POST(req: NextRequest) {
         activePassTier,
         passExpiresAt,
         walletBalance: Number(dbUser.walletBalance || 0),
-        coinBalance: dbUser.coinBalance ?? 100,
+        coinBalance: dbUser.coinBalance ?? 50,
       },
       hostProfile,
       memberProfile,

@@ -23,6 +23,7 @@ function formatInr(amount: number): string {
 }
 
 export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
+  const fs = metrics.financialSummary;
   const maxHostsInCity = Math.max(
     1,
     ...metrics.cityHubs.map((c) => c.hostsCount)
@@ -66,35 +67,101 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
-          label="Total Sales"
-          value={formatInr(metrics.totalGmv)}
-          sublabel={`${metrics.totalBookingsCount} bookings (${metrics.completedMeetupsCount} done)`}
-          badgeText="ALL"
+          label="Total Money In"
+          value={formatInr(fs.totalCashReceived)}
+          sublabel={`Bookings: ${formatInr(fs.bookingsTotal100)} | Other: ${formatInr(fs.hostRegistrationsTotal + fs.passesTotal + fs.coinTopupsTotal)}`}
+          badgeText="ALL IN"
           badgeTone="green"
           surface="lime"
         />
         <StatCard
           label="App Earnings"
-          value={formatInr(metrics.platformRevenue30Pct + metrics.passRevenue)}
-          sublabel={`Fee: ${formatInr(metrics.platformRevenue30Pct)} | Passes: ${formatInr(metrics.passRevenue)}`}
-          badgeText="INCOME"
+          value={formatInr(fs.earnedPlatformTotal)}
+          sublabel={`Safe now | On hold 30%: ${formatInr(fs.heldPlatformShare30)}`}
+          badgeText="PLATFORM"
           badgeTone="indigo"
         />
         <StatCard
-          label="Money on Hold"
-          value={formatInr(metrics.escrowHeldAmount)}
-          sublabel={`${metrics.escrowHeldCount} active | ${metrics.pendingBookingsCount} waiting`}
-          badgeText="HOLD"
+          label="To Pay Hosts (70%)"
+          value={formatInr(fs.hostWalletsOwedTotal + fs.heldHostShare70)}
+          sublabel={`Ready: ${formatInr(fs.hostReadyToPayNow)} | Active: ${formatInr(fs.heldHostShare70)}`}
+          badgeText="HOST 70%"
           badgeTone="amber"
           surface="sunny"
         />
         <StatCard
-          label="Payout Requests"
-          value={formatInr(metrics.pendingPayoutsAmount)}
-          sublabel={`${metrics.pendingPayoutsCount} hosts waiting`}
-          badgeText={metrics.activeSafetyAlertsCount > 0 ? `${metrics.activeSafetyAlertsCount} SOS` : "PAYOUTS"}
+          label="Net Cash Est."
+          value={formatInr(fs.estimatedNetCashInBank)}
+          sublabel={`Paid: ${formatInr(fs.totalPaidToHosts)} | Fee ~${formatInr(fs.estimatedGatewayFee)}`}
+          badgeText={metrics.activeSafetyAlertsCount > 0 ? `${metrics.activeSafetyAlertsCount} SOS` : "BANK"}
           badgeTone={metrics.activeSafetyAlertsCount > 0 ? "rose" : "neutral"}
         />
+      </div>
+
+      {/* Transparent 70/30 + 100% Platform Sources Breakdown */}
+      <div className="rounded-2xl border-2 border-[#141414] bg-white p-4 sm:p-5 shadow-[3px_3px_0_#141414] space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="font-display text-sm sm:text-base font-black text-[#141414]">
+              Money Breakdown (70/30 Bookings + 100% App Sources)
+            </h2>
+            <p className="text-xs font-medium text-[#5C5954]">
+              70/30 split applies only to bookings. Registrations, Passes, and Chat Coin recharges are 100% platform revenue.
+            </p>
+          </div>
+          <Link
+            href="/admin/payouts"
+            className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#141414] bg-[#C6F432] px-3 py-1.5 text-xs font-black text-[#141414] shadow-[2px_2px_0_#141414] self-start"
+          >
+            Pay Hosts ({formatInr(fs.hostReadyToPayNow)} ready)
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 text-xs">
+          <div className="rounded-xl border-2 border-[#141414] bg-[#FFF8EE] p-3">
+            <div className="text-[10px] font-black uppercase text-[#5C5954]">Bookings (100%)</div>
+            <div className="mt-0.5 font-mono text-base font-black tabular-nums">{formatInr(fs.bookingsTotal100)}</div>
+            <div className="mt-1 font-mono text-[11px] text-[#141414]">
+              Host 70%: <strong>{formatInr(fs.bookingsHostShare70)}</strong>
+            </div>
+            <div className="font-mono text-[11px] text-[#5C5954]">
+              App 30%: {formatInr(fs.bookingsPlatformShare30)} (GST {formatInr(fs.bookingsGstInside30)})
+            </div>
+          </div>
+
+          <div className="rounded-xl border-2 border-[#141414] bg-[#D4F7A5]/45 p-3">
+            <div className="text-[10px] font-black uppercase text-[#5C5954]">Host Reg (100% App)</div>
+            <div className="mt-0.5 font-mono text-base font-black tabular-nums">{formatInr(fs.hostRegistrationsTotal)}</div>
+            <div className="mt-1 text-[11px] font-semibold text-[#5C5954]">
+              {fs.hostRegistrationsCount} paid registration{fs.hostRegistrationsCount === 1 ? "" : "s"}
+            </div>
+          </div>
+
+          <div className="rounded-xl border-2 border-[#141414] bg-[#D4F7A5]/45 p-3">
+            <div className="text-[10px] font-black uppercase text-[#5C5954]">Passes (100% App)</div>
+            <div className="mt-0.5 font-mono text-base font-black tabular-nums">{formatInr(fs.passesTotal)}</div>
+            <div className="mt-1 text-[11px] font-semibold text-[#5C5954]">
+              {fs.passesCount} active pass{fs.passesCount === 1 ? "" : "es"}
+            </div>
+          </div>
+
+          <div className="rounded-xl border-2 border-[#141414] bg-[#D4F7A5]/45 p-3">
+            <div className="text-[10px] font-black uppercase text-[#5C5954]">Chat Coins (100% App)</div>
+            <div className="mt-0.5 font-mono text-base font-black tabular-nums">{formatInr(fs.coinTopupsTotal)}</div>
+            <div className="mt-1 text-[11px] font-semibold text-[#5C5954]">
+              {fs.coinTopupsCount} coin top-up{fs.coinTopupsCount === 1 ? "" : "s"}
+            </div>
+          </div>
+
+          <div className="rounded-xl border-2 border-[#141414] bg-[#FEF3C7]/60 p-3 col-span-2 sm:col-span-1">
+            <div className="text-[10px] font-black uppercase text-[#5C5954]">GST & Gateway Est.</div>
+            <div className="mt-0.5 font-mono text-base font-black tabular-nums">{formatInr(fs.totalGstInsideRevenue)}</div>
+            <div className="mt-1 text-[11px] font-semibold text-[#5C5954]">
+              18% GST inside · Rzp ~{formatInr(fs.estimatedGatewayFee)}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Main Content Split */}
@@ -159,8 +226,11 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
                           <div className="font-mono text-sm font-black tabular-nums">
                             {formatInr(b.totalAmount)}
                           </div>
-                          <div className="text-[10px] text-[#5C5954]">
-                            {b.cityName}
+                          <div className="text-[10px] font-mono text-[#166534]">
+                            Host 70%: {formatInr(b.hostShare70)}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#5C5954]">
+                            {b.hostUpiId || "No UPI"} · App: {formatInr(b.platformShare30)}
                           </div>
                         </div>
                       </div>
@@ -197,14 +267,22 @@ export function OverviewDashboard({ metrics }: { metrics: OverviewMetrics }) {
                           </td>
                           <td className="px-4 py-3">
                             <div className="font-bold text-[#141414]">{b.memberName}</div>
-                            <div className="text-xs text-[#5C5954]">with {b.hostName}</div>
+                            <div className="text-xs text-[#5C5954]">
+                              Host: {b.hostName} {b.hostUpiId ? `(${b.hostUpiId})` : ""}
+                            </div>
                           </td>
                           <td className="px-4 py-3">
                             <div className="font-semibold text-[#141414]">{b.cityName}</div>
                             <div className="text-xs text-[#5C5954]">{b.activityTitle}</div>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-[#141414]">
-                            {formatInr(b.totalAmount)}
+                          <td className="px-4 py-3 text-right font-mono tabular-nums text-[#141414]">
+                            <div className="font-black">{formatInr(b.totalAmount)}</div>
+                            <div className="text-[10px] font-bold text-[#166534]">
+                              Host 70%: {formatInr(b.hostShare70)}
+                            </div>
+                            <div className="text-[10px] text-[#5C5954]">
+                              App 30%: {formatInr(b.platformShare30)}
+                            </div>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-col items-start gap-1">
