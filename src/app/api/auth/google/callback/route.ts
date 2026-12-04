@@ -1,16 +1,29 @@
+import jwt from "jsonwebtoken";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { signUserToken, UserTokenPayload } from "@/lib/auth";
-import { getSessionCookieName } from "@/lib/session";
+import { getJwtSecret, signUserToken, UserTokenPayload } from "@/lib/auth";
+import { getSessionCookieDomain, getSessionCookieName } from "@/lib/session";
 import { ensureUserWallet, generateReferralCode } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 
-interface GoogleStateCookie {
-  state: string;
+interface GoogleStatePayload {
+  state?: string;
+  nonce?: string;
   intent?: "member" | "host";
   next?: string;
   ref?: string;
+  origin?: string;
+}
+
+function getRequestOrigin(req: NextRequest): string {
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  if (host) {
+    const isLocal = host.includes("localhost") || host.startsWith("127.0.0.1");
+    const proto = req.headers.get("x-forwarded-proto") || (isLocal ? "http" : "https");
+    return `${proto}://${host}`;
+  }
+  return req.nextUrl.origin;
 }
 
 function getRedirectUri(req: NextRequest): string {
@@ -18,10 +31,7 @@ function getRedirectUri(req: NextRequest): string {
   if (envUrl && !envUrl.includes("localhost") && !envUrl.includes("127.0.0.1")) {
     return `${envUrl.replace(/\/$/, "")}/api/auth/google/callback`;
   }
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "localhost:3000";
-  const isLocal = host.includes("localhost") || host.startsWith("127.0.0.1");
-  const proto = req.headers.get("x-forwarded-proto") || (isLocal ? "http" : "https");
-  return `${proto}://${host}/api/auth/google/callback`;
+  return `${getRequestOrigin(req)}/api/auth/google/callback`;
 }
 
 function redirectWithError(origin: string, message: string) {
@@ -33,36 +43,56 @@ function redirectWithError(origin: string, message: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const origin = request.nextUrl.origin;
+  let targetOrigin = getRequestOrigin(request);
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
   if (!clientId || !clientSecret) {
-    return redirectWithError(origin, "Google Sign-In is not configured on this server.");
+    return redirectWithError(targetOrigin, "Google Sign-In is not configured on this server.");
   }
 
   const oauthError = request.nextUrl.searchParams.get("error");
   if (oauthError) {
-    return redirectWithError(origin, "Google sign-in was cancelled.");
+    return redirectWithError(targetOrigin, "Google sign-in was cancelled.");
   }
 
   const code = request.nextUrl.searchParams.get("code");
   const returnedState = request.nextUrl.searchParams.get("state");
   const rawStateCookie = request.cookies.get("companio_google_state")?.value;
 
-  if (!code || !returnedState || !rawStateCookie) {
-    return redirectWithError(origin, "Google sign-in session expired. Please try again.");
+  if (!code || !returnedState) {
+    return redirectWithError(targetOrigin, "Google sign-in session expired. Please try again.");
   }
 
-  let parsedState: GoogleStateCookie;
+  // Primary stateless verification (works seamlessly across www.meetzy.club & meetzy.club)
+  let parsedState: GoogleStatePayload | null = null;
   try {
-    parsedState = JSON.parse(rawStateCookie) as GoogleStateCookie;
+    const decoded = jwt.verify(returnedState, getJwtSecret()) as GoogleStatePayload;
+    if (decoded && decoded.nonce) {
+      parsedState = decoded;
+      if (decoded.origin && decoded.origin.startsWith("http")) {
+        targetOrigin = decoded.origin;
+      }
+    }
   } catch {
-    return redirectWithError(origin, "Invalid sign-in state. Please try again.");
+    // Fallback to cookie state if non-JWT state was used
+    if (rawStateCookie) {
+      try {
+        const cookieState = JSON.parse(rawStateCookie) as GoogleStatePayload;
+        if (cookieState?.state && cookieState.state === returnedState) {
+          parsedState = cookieState;
+          if (cookieState.origin && cookieState.origin.startsWith("http")) {
+            targetOrigin = cookieState.origin;
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
   }
 
-  if (!parsedState?.state || parsedState.state !== returnedState) {
-    return redirectWithError(origin, "Security state mismatch. Please retry Google sign-in.");
+  if (!parsedState) {
+    return redirectWithError(targetOrigin, "Google sign-in session expired. Please try again.");
   }
 
   try {
@@ -83,7 +113,7 @@ export async function GET(request: NextRequest) {
     if (!tokenRes.ok || !tokenData?.access_token) {
       console.error("[GOOGLE OAUTH TOKEN ERROR]:", tokenData);
       return redirectWithError(
-        origin,
+        targetOrigin,
         tokenData?.error_description || "Failed to authenticate with Google."
       );
     }
@@ -227,7 +257,7 @@ export async function GET(request: NextRequest) {
       dbUser.role === "MEMBER" &&
       (!dbUser.onboardingCompleted || !dbUser.gender || !dbUser.phone);
 
-    let destination = "/explore";
+    let destination = "/dashboard";
     if (intent === "host") {
       destination = hasCompanion ? "/companion/dashboard" : "/become-a-companion/apply";
     } else if (needsOnboarding) {
@@ -241,12 +271,16 @@ export async function GET(request: NextRequest) {
       destination = parsedState.next;
     }
 
-    const response = NextResponse.redirect(new URL(destination, origin).toString());
+    const hostHeader = request.headers.get("x-forwarded-host") || request.headers.get("host");
+    const cookieDomain = getSessionCookieDomain(hostHeader);
+
+    const response = NextResponse.redirect(new URL(destination, targetOrigin).toString());
     response.cookies.set(getSessionCookieName(), token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
       maxAge: 7 * 24 * 60 * 60,
     });
     response.cookies.delete("companio_google_state");
@@ -254,6 +288,6 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (err) {
     console.error("[GOOGLE OAUTH CALLBACK ERROR]:", err);
-    return redirectWithError(origin, "Failed to complete Google sign-in. Please try again.");
+    return redirectWithError(targetOrigin, "Failed to complete Google sign-in. Please try again.");
   }
 }

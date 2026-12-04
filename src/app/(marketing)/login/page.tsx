@@ -31,7 +31,7 @@ interface ProfileCheckResult {
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get('next') || searchParams.get('redirect') || '/explore';
+  const nextUrl = searchParams.get('next') || searchParams.get('redirect') || '/dashboard';
   const urlIntent = searchParams.get('intent') === 'host' ? 'host' : 'member';
   const toast = useToast();
   const { isAuthenticated, user, memberProfile, hostProfile, refreshSession, logout } = useAuth();
@@ -157,7 +157,7 @@ function LoginContent() {
       if (!activeMember?.onboardingCompleted) {
         router.push('/onboarding/member');
       } else {
-        router.push(nextUrl && nextUrl !== '/login' ? nextUrl : '/explore');
+        router.push(nextUrl && nextUrl !== '/login' ? nextUrl : '/dashboard');
       }
     }
   };

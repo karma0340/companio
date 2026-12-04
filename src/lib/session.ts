@@ -1,5 +1,23 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { signUserToken, verifyUserToken, UserTokenPayload } from "./auth";
+
+export function getSessionCookieDomain(hostHeader?: string | null): string | undefined {
+  const raw = (hostHeader || "").toLowerCase().split(":")[0].trim();
+  if (raw === "meetzy.club" || raw.endsWith(".meetzy.club")) {
+    return ".meetzy.club";
+  }
+  return undefined;
+}
+
+function resolveCurrentCookieDomain(): string | undefined {
+  try {
+    const hdrs = headers();
+    const host = hdrs.get("x-forwarded-host") || hdrs.get("host");
+    return getSessionCookieDomain(host);
+  } catch {
+    return undefined;
+  }
+}
 
 export function getSessionCookieName(): string {
   const name = process.env.SESSION_COOKIE_NAME || "companio_session";
@@ -13,13 +31,15 @@ export async function setSessionCookie(payload: UserTokenPayload, expiresIn = "7
   const token = signUserToken(cleanPayload as UserTokenPayload, expiresIn as any);
   const cookieStore = cookies();
   const cookieName = getSessionCookieName();
-  
+  const cookieDomain = resolveCurrentCookieDomain();
+
   try {
     cookieStore.set(cookieName, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
       maxAge: 7 * 24 * 60 * 60, // 7 days
     });
   } catch (err) {
@@ -40,6 +60,7 @@ export async function getSession(): Promise<UserTokenPayload | null> {
 export async function clearSessionCookie(): Promise<void> {
   const cookieStore = cookies();
   const cookieName = getSessionCookieName();
+  const cookieDomain = resolveCurrentCookieDomain();
   try {
     cookieStore.set(cookieName, "", {
       httpOnly: true,
@@ -49,6 +70,17 @@ export async function clearSessionCookie(): Promise<void> {
       maxAge: 0,
       expires: new Date(0),
     });
+    if (cookieDomain) {
+      cookieStore.set(cookieName, "", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        domain: cookieDomain,
+        maxAge: 0,
+        expires: new Date(0),
+      });
+    }
     cookieStore.delete({
       name: cookieName,
       path: "/",

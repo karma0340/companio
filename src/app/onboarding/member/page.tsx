@@ -285,7 +285,7 @@ export default function MemberOnboardingPage() {
 
       await refreshSession();
       toast.success('Your profile is ready! Welcome to Meetzy Club.', 'Profile Completed');
-      router.push('/explore');
+      router.push('/dashboard');
     } catch (err) {
       const isNetwork = typeof navigator !== 'undefined' && (!navigator.onLine || (err instanceof Error && err.message.toLowerCase().includes('fetch')));
       const friendlyMessage = isNetwork
