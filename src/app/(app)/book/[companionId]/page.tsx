@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -36,63 +36,98 @@ import { createBookingAction } from '@/app/actions/booking';
 import { useAuth } from '@/context/auth-context';
 import { openRazorpayCheckout } from '@/lib/payments/razorpay';
 import { triggerCelebration } from '@/components/ui/celebration';
+import { OpenLocationInput } from '@/components/ui/open-location-input';
+import { PageShellLoader } from '@/components/ui/page-shell-loader';
+import { AnimatePresence, motion } from 'framer-motion';
+import { RivePlayer } from '@/components/ui/rive-player';
+import { ANIME_POP_SPRING, CLOSURE_TRANSITION, REVEAL_TRANSITION } from '@/lib/motion';
 
 interface BookPageProps {
   params: { companionId: string };
 }
 
+interface BookingDateOption {
+  label: string;
+  dateStr: string;
+  iso: string;
+}
+
+function buildIstDates(): BookingDateOption[] {
+  const list: BookingDateOption[] = [];
+  const now = new Date();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now.getTime() + i * 86400000);
+    const dayName =
+      i === 0
+        ? 'Today'
+        : i === 1
+        ? 'Tomorrow'
+        : d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Kolkata' });
+    const dateStr = d.toLocaleDateString('en-US', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'Asia/Kolkata',
+    });
+    const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+    list.push({ label: dayName, dateStr, iso });
+  }
+  return list;
+}
+
+function BookingLoadingView() {
+  return (
+    <div className="min-h-screen bg-paper flex flex-col text-ink">
+      <Navbar />
+      <PageShellLoader variant="booking" label="Preparing meetup booking..." />
+    </div>
+  );
+}
+
 export default function BookPage({ params }: BookPageProps) {
-  const companionId = params.companionId;
+  return (
+    <Suspense fallback={<BookingLoadingView />}>
+      <BookPageContent companionId={params.companionId} />
+    </Suspense>
+  );
+}
+
+function BookPageContent({ companionId }: { companionId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
   const { user, memberProfile, isAuthenticated, refreshSession } = useAuth();
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [step, setStep] = useState<1 | 2>(1);
   const [companion, setCompanion] = useState<Companion | null>(null);
   const [loadingCompanion, setLoadingCompanion] = useState<boolean>(true);
 
-  // Step 1: Activity
   const [selectedActivity, setSelectedActivity] = useState<ActivityCategory>('coffee-chat');
+  const [availableDates, setAvailableDates] = useState<BookingDateOption[]>([]);
+  const [selectedDateIso, setSelectedDateIso] = useState<string>('');
 
-  // Step 2: Date (7 upcoming dates)
-  const availableDates = useMemo(() => {
-    const list = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() + i);
-      const isToday = i === 0;
-      const isTomorrow = i === 1;
-      const dayName = isToday
-        ? 'Today'
-        : isTomorrow
-        ? 'Tomorrow'
-        : d.toLocaleDateString('en-US', { weekday: 'short' });
-      const dateStr = d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
-      const iso = d.toISOString().split('T')[0];
-      list.push({ label: dayName, dateStr, iso });
-    }
-    return list;
-  }, []);
-  const [selectedDateIso, setSelectedDateIso] = useState<string>(availableDates[0].iso);
-
-  // Step 3: Time Slot & Duration
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<'morning' | 'afternoon' | 'evening'>('afternoon');
   const [duration, setDuration] = useState<number>(1);
-
-  // Step 4: Location
   const [meetingPlace, setMeetingPlace] = useState<string>('');
 
-  // Step 5: User & Payment Details
   const [memberName, setMemberName] = useState<string>('');
   const [memberPhone, setMemberPhone] = useState<string>('');
   const [agreedPlatonic, setAgreedPlatonic] = useState<boolean>(true);
 
-  // Booking states
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [bookingSuccess, setBookingSuccess] = useState<boolean>(false);
   const [confirmedBookingId, setConfirmedBookingId] = useState<string>('');
   const [startCode, setStartCode] = useState<string>('');
+
+  useEffect(() => {
+    const dates = buildIstDates();
+    setAvailableDates(dates);
+    setSelectedDateIso((prev) => prev || dates[0]?.iso || '');
+
+    const hoursParam = Number(searchParams.get('hours'));
+    if (Number.isFinite(hoursParam) && hoursParam >= 1 && hoursParam <= 6) {
+      setDuration(Math.round(hoursParam));
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     setLoadingCompanion(true);
@@ -100,13 +135,16 @@ export default function BookPage({ params }: BookPageProps) {
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.companion) {
-          setCompanion(data.companion);
+          const host: Companion = data.companion;
+          setCompanion(host);
           const paramAct = searchParams.get('activity') as ActivityCategory | null;
-          if (paramAct && ACTIVITIES.some((a) => a.slug === paramAct)) {
-            setSelectedActivity(paramAct);
-          } else if (data.companion.activities && data.companion.activities.length > 0) {
-            setSelectedActivity(data.companion.activities[0]);
-          }
+          const initialAct =
+            paramAct && ACTIVITIES.some((a) => a.slug === paramAct)
+              ? paramAct
+              : host.activities?.[0] || 'coffee-chat';
+          setSelectedActivity(initialAct);
+          const suggested = getQuickVenuesForCityAndActivity(host.city, initialAct);
+          setMeetingPlace((prev) => prev || suggested[0] || '');
         }
       })
       .catch((err) => console.error('Failed to load companion details:', err))
@@ -134,10 +172,15 @@ export default function BookPage({ params }: BookPageProps) {
     [companion?.city, selectedActivity]
   );
 
-  // Selected date object
-  const activeDateObj = availableDates.find((d) => d.iso === selectedDateIso) || availableDates[0];
+  const orderedActivities = useMemo(() => {
+    const hostActs = new Set(companion?.activities || []);
+    return [...ACTIVITIES].sort((a, b) => Number(hostActs.has(b.slug)) - Number(hostActs.has(a.slug)));
+  }, [companion?.activities]);
 
-  // Time slot labels
+  const activeDateObj =
+    availableDates.find((d) => d.iso === selectedDateIso) ||
+    availableDates[0] || { label: 'Today', dateStr: '', iso: selectedDateIso };
+
   const timeSlotMap = {
     morning: { label: 'Morning', hours: '7–10 AM', icon: Sunrise },
     afternoon: { label: 'Afternoon', hours: '12–3 PM', icon: Sun },
@@ -148,19 +191,11 @@ export default function BookPage({ params }: BookPageProps) {
   const price = calculatePrice(companion?.hourlyRate ?? 0, duration);
 
   const handleNextStep = () => {
-    if (step === 1) {
-      setStep(2);
-    } else if (step === 2) {
-      setStep(3);
-    } else if (step === 3) {
-      setStep(4);
-    } else if (step === 4) {
-      if (!meetingPlace.trim() || meetingPlace.trim().length < 3) {
-        toast.error('Please pick or type a public venue.', 'Venue Required');
-        return;
-      }
-      setStep(5);
+    if (!meetingPlace.trim() || meetingPlace.trim().length < 3) {
+      toast.error('Pick or type a public meeting spot to continue.', 'Spot Required');
+      return;
     }
+    setStep(2);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -168,7 +203,7 @@ export default function BookPage({ params }: BookPageProps) {
 
   const handlePrevStep = () => {
     if (step > 1) {
-      setStep((prev) => (prev - 1) as any);
+      setStep(1);
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
@@ -265,7 +300,7 @@ export default function BookPage({ params }: BookPageProps) {
               setStartCode(bookingRes.startCode);
               setConfirmedBookingId(bookingRes.bookingId || '');
               setBookingSuccess(true);
-              triggerCelebration('Meetup Requested! Escrow Protected');
+              triggerCelebration('Meetup Requested! Escrow Protected', 'meetup');
               toast.success(
                 `Payment verified (${response.razorpay_payment_id}). Locked in Safe Escrow!`,
                 'Booking Confirmed'
@@ -294,15 +329,9 @@ export default function BookPage({ params }: BookPageProps) {
 
   if (loadingCompanion) {
     return (
-      <div className="min-h-screen bg-paper flex flex-col justify-between text-ink">
+      <div className="min-h-screen bg-paper flex flex-col text-ink">
         <Navbar />
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="rounded-3xl border-3 border-ink bg-white p-8 shadow-brutal text-center space-y-3 max-w-sm w-full">
-            <Loader2 className="h-8 w-8 animate-spin text-ink mx-auto" />
-            <p className="font-display font-black text-ink">Loading host booking details...</p>
-          </div>
-        </main>
-        <Footer />
+        <PageShellLoader variant="booking" label="Loading host booking details..." />
       </div>
     );
   }
@@ -311,7 +340,7 @@ export default function BookPage({ params }: BookPageProps) {
     return (
       <div className="min-h-screen bg-paper flex flex-col justify-between text-ink">
         <Navbar />
-        <main className="flex-1 flex items-center justify-center p-6">
+        <main className="flex-1 min-h-[75dvh] flex items-center justify-center p-6">
           <div className="rounded-3xl border-3 border-ink bg-white p-8 shadow-brutal text-center space-y-4 max-w-md w-full">
             <h1 className="font-display text-2xl font-black text-ink">Host Profile Unavailable</h1>
             <p className="text-xs font-bold text-ink-soft">
@@ -336,9 +365,17 @@ export default function BookPage({ params }: BookPageProps) {
       <div className="min-h-screen bg-paper flex flex-col justify-between text-ink">
         <Navbar />
         <main className="flex-1 py-12 px-4 max-w-xl mx-auto w-full">
-          <div className="rounded-3xl border-3 border-ink bg-white p-6 sm:p-8 shadow-brutal-lg space-y-6 text-center animate-in zoom-in-95">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-ink bg-lime shadow-brutal-sm">
-              <CheckCircle2 className="h-8 w-8 text-ink" />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: ANIME_POP_SPRING }}
+            className="rounded-3xl border-3 border-ink bg-white p-6 sm:p-8 shadow-brutal-lg space-y-6 text-center"
+          >
+            <div className="mx-auto flex h-36 w-36 sm:h-44 sm:w-44 md:h-48 md:w-48 items-center justify-center overflow-visible bg-transparent">
+              <RivePlayer
+                src="/rive/cloud-mascot.riv"
+                className="h-full w-full"
+                fallback={<CheckCircle2 className="h-12 w-12 text-ink" />}
+              />
             </div>
 
             <div className="space-y-2">
@@ -397,7 +434,7 @@ export default function BookPage({ params }: BookPageProps) {
                 <span>Go to Messages</span>
               </Link>
             </div>
-          </div>
+          </motion.div>
         </main>
         <Footer />
       </div>
@@ -432,11 +469,11 @@ export default function BookPage({ params }: BookPageProps) {
         </div>
       </header>
 
-      <main className="flex-1 py-8 px-4 sm:px-6 max-w-2xl mx-auto w-full">
-        {/* Companion Micro Subheader */}
-        <div className="flex flex-col items-center justify-center text-center space-y-2 mb-8">
-          <div className="flex items-center gap-2">
-            <div className="relative h-9 w-9 rounded-full overflow-hidden border-2 border-ink">
+      <main className="flex-1 py-4 sm:py-6 px-3.5 sm:px-6 max-w-xl mx-auto w-full">
+        {/* Compact Companion & 2-Step Bar */}
+        <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b-2 border-ink/10">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="relative h-9 w-9 rounded-full overflow-hidden border-2 border-ink shrink-0">
               <HostAvatar
                 name={companion.name}
                 avatarUrl={companion.avatarUrl}
@@ -445,278 +482,187 @@ export default function BookPage({ params }: BookPageProps) {
                 sizes="36px"
               />
             </div>
-            <span className="font-display text-sm font-black text-ink">
-              {companion.name} · ₹{companion.hourlyRate}/h
+            <div className="min-w-0">
+              <p className="font-display text-sm font-black text-ink truncate">
+                {companion.name} · ₹{companion.hourlyRate}/hr
+              </p>
+              <p className="text-[11px] font-bold text-ink-muted truncate">
+                {companion.area}, {cityDisplayName}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <div className="flex items-center gap-1.5">
+              {[1, 2].map((s) => (
+                <div
+                  key={s}
+                  className={`h-2 rounded-full transition-all ${
+                    s === step
+                      ? 'w-7 bg-ink'
+                      : s < step
+                      ? 'w-3 bg-lime border border-ink'
+                      : 'w-3 bg-paper-deep border border-ink/40'
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-wider text-ink-muted">
+              Step {step} of 2 · {step === 1 ? 'Plan' : 'Confirm'}
             </span>
           </div>
-
-          {/* 5-Step Visual Progress Dots */}
-          <div className="flex items-center gap-1.5 pt-1">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <div
-                key={s}
-                className={`h-2 rounded-full transition-all ${
-                  s === step
-                    ? 'w-8 bg-ink border border-ink'
-                    : s < step
-                    ? 'w-2 bg-lime border border-ink'
-                    : 'w-2 bg-paper-deep border border-ink/40'
-                }`}
-              />
-            ))}
-          </div>
-
-          <span className="text-xs font-black uppercase tracking-wider text-ink-muted">
-            Step {step} of 5 · {
-              step === 1 ? 'Activity' :
-              step === 2 ? 'Date' :
-              step === 3 ? 'Time' :
-              step === 4 ? 'Location' : 'Review'
-            }
-          </span>
         </div>
 
-        {/* STEP 1: ACTIVITY */}
+        {/* STEP 1 & STEP 2 WITH SMOOTH ENTRANCE & CLOSURE */}
+        <AnimatePresence mode="wait" initial={false}>
         {step === 1 && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="space-y-1.5 text-center">
-              <h2 className="font-display text-2xl sm:text-3xl font-black text-ink">
-                What would you like to do?
-              </h2>
-              <p className="text-xs sm:text-sm font-bold text-ink-muted max-w-md mx-auto">
-                Strictly platonic, always in public. Every meetup happens somewhere public, like a café, a promenade or an event. You pick the spot in two steps, and your companion confirms it.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              {ACTIVITIES.map((act) => {
-                const isSelected = selectedActivity === act.slug;
-                return (
-                  <div
-                    key={act.slug}
-                    onClick={() => {
-                      if (selectedActivity !== act.slug) {
-                        setSelectedActivity(act.slug);
-                        setMeetingPlace('');
-                      }
-                    }}
-                    className={`p-4 rounded-2xl border-2 border-ink cursor-pointer transition-all flex items-center justify-between ${
-                      isSelected
-                        ? 'bg-ink text-white shadow-brutal'
-                        : 'bg-white hover:bg-paper text-ink'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-xl border border-ink/20 bg-paper-deep text-ink">
-                        <ActivityIcon slug={act.slug} size="sm" />
-                      </div>
-                      <div>
-                        <span className="font-display text-sm font-black block">
-                          {act.name}
-                        </span>
-                        <span
-                          className={`text-[11px] font-medium line-clamp-1 ${
-                            isSelected ? 'text-white/80' : 'text-ink-soft'
-                          }`}
-                        >
-                          {act.description}
-                        </span>
-                      </div>
-                    </div>
-
-                    {isSelected && (
-                      <div className="h-5 w-5 rounded-full bg-lime border border-white flex items-center justify-center shrink-0">
-                        <Check className="h-3 w-3 text-ink stroke-[3]" />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="pt-4">
-              <button
-                type="button"
-                onClick={handleNextStep}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl border-3 border-ink bg-ink text-white py-3.5 font-display text-sm font-black shadow-brutal hover:bg-black transition btn-press cursor-pointer"
-              >
-                <span>Continue</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 2: DATE */}
-        {step === 2 && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="space-y-1.5 text-center">
-              <h2 className="font-display text-2xl sm:text-3xl font-black text-ink">
-                When works for you?
-              </h2>
-              <p className="text-xs sm:text-sm font-bold text-ink-muted">
-                Pick a day within the next week.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-              {availableDates.map((d) => {
-                const isSelected = selectedDateIso === d.iso;
-                return (
-                  <div
-                    key={d.iso}
-                    onClick={() => setSelectedDateIso(d.iso)}
-                    className={`p-4 rounded-2xl border-2 border-ink cursor-pointer transition-all text-center flex flex-col justify-between ${
-                      isSelected
-                        ? 'bg-ink text-white shadow-brutal'
-                        : 'bg-white hover:bg-paper text-ink'
-                    }`}
-                  >
-                    <span className="font-display text-xs font-black uppercase tracking-wider block">
-                      {d.label}
-                    </span>
-                    <span className="font-display text-base font-black pt-1 block">
-                      {d.dateStr}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex gap-3 pt-4">
-              <button
-                type="button"
-                onClick={handlePrevStep}
-                className="rounded-2xl border-2 border-ink bg-white px-5 py-3 font-display text-xs font-black text-ink hover:bg-paper transition cursor-pointer"
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={handleNextStep}
-                className="flex-1 flex items-center justify-center gap-2 rounded-2xl border-3 border-ink bg-ink text-white py-3 font-display text-sm font-black shadow-brutal hover:bg-black transition btn-press cursor-pointer"
-              >
-                <span>Choose {activeDateObj.label}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 3: TIME & DURATION */}
-        {step === 3 && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="space-y-1.5 text-center">
-              <h2 className="font-display text-2xl sm:text-3xl font-black text-ink">
-                What time suits you?
-              </h2>
-              <p className="text-xs sm:text-sm font-bold text-ink-muted">
-                Times for {activeDateObj.label}, {activeDateObj.dateStr}
-              </p>
-            </div>
-
-            {/* Time Slot Picker */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-              {(['morning', 'afternoon', 'evening'] as const).map((slotKey) => {
-                const isSelected = selectedTimeSlot === slotKey;
-                const slot = timeSlotMap[slotKey];
-                const SlotIcon = slot.icon;
-                return (
-                  <div
-                    key={slotKey}
-                    onClick={() => setSelectedTimeSlot(slotKey)}
-                    className={`p-4 rounded-2xl border-2 border-ink cursor-pointer transition-all flex flex-col items-center justify-center text-center gap-1.5 ${
-                      isSelected
-                        ? 'bg-ink text-white shadow-brutal'
-                        : 'bg-white hover:bg-paper text-ink'
-                    }`}
-                  >
-                    <SlotIcon className="h-5 w-5" />
-                    <span className="font-display text-sm font-black block">
-                      {slot.label}
-                    </span>
-                    <span
-                      className={`text-xs font-bold ${
-                        isSelected ? 'text-white/80' : 'text-ink-soft'
-                      }`}
-                    >
-                      {slot.hours}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Duration Selector */}
-            <div className="space-y-2 pt-2">
-              <label className="block text-xs font-black uppercase tracking-wider text-ink text-center">
-                How long do you want to meet?
+          <motion.div
+            key="book-step-1"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0, transition: REVEAL_TRANSITION }}
+            exit={{ opacity: 0, y: -10, transition: CLOSURE_TRANSITION }}
+            className="space-y-4"
+          >
+            {/* Activity */}
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-black uppercase tracking-wider text-ink">
+                Activity (Platonic · Public Spot)
               </label>
-
-              <div className="grid grid-cols-3 gap-3">
-                {[1, 2, 3].map((hrs) => {
-                  const isSelected = duration === hrs;
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                {orderedActivities.map((act) => {
+                  const isSelected = selectedActivity === act.slug;
                   return (
                     <button
-                      key={hrs}
+                      key={act.slug}
                       type="button"
-                      onClick={() => setDuration(hrs)}
-                      className={`py-3 rounded-2xl border-2 border-ink font-display text-sm font-black cursor-pointer transition-all ${
+                      onClick={() => {
+                        if (selectedActivity !== act.slug) {
+                          setSelectedActivity(act.slug);
+                          const nextVenues = getQuickVenuesForCityAndActivity(companion?.city, act.slug);
+                          setMeetingPlace(nextVenues[0] || '');
+                        }
+                      }}
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border-2 border-ink px-3 py-1.5 text-xs font-black transition cursor-pointer ${
                         isSelected
-                          ? 'bg-lime text-ink shadow-brutal border-ink'
+                          ? 'bg-ink text-white shadow-brutal-xs'
                           : 'bg-white hover:bg-paper text-ink'
                       }`}
                     >
-                      {hrs} {hrs === 1 ? 'Hour' : 'Hours'}
+                      <ActivityIcon slug={act.slug} size="xs" />
+                      <span>{act.name}</span>
                     </button>
                   );
                 })}
               </div>
+            </div>
 
-              <div className="text-center text-xs font-extrabold text-ink-muted pt-1">
-                {duration} hour{duration > 1 ? 's' : ''} · ₹{companion.hourlyRate * duration}
+            {/* Date */}
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-black uppercase tracking-wider text-ink">
+                Day
+              </label>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                {availableDates.map((d) => {
+                  const isSelected = selectedDateIso === d.iso;
+                  return (
+                    <button
+                      key={d.iso}
+                      type="button"
+                      onClick={() => setSelectedDateIso(d.iso)}
+                      className={`shrink-0 rounded-xl border-2 border-ink px-3 py-2 text-left transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-ink text-white shadow-brutal-xs'
+                          : 'bg-white hover:bg-paper text-ink'
+                      }`}
+                    >
+                      <span className="block text-[10px] font-black uppercase opacity-80 leading-none">
+                        {d.label}
+                      </span>
+                      <span className="block font-display text-xs font-black pt-0.5 leading-tight">
+                        {d.dateStr}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="flex gap-3 pt-4">
-              <button
-                type="button"
-                onClick={handlePrevStep}
-                className="rounded-2xl border-2 border-ink bg-white px-5 py-3 font-display text-xs font-black text-ink hover:bg-paper transition cursor-pointer"
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={handleNextStep}
-                className="flex-1 flex items-center justify-center gap-2 rounded-2xl border-3 border-ink bg-ink text-white py-3 font-display text-sm font-black shadow-brutal hover:bg-black transition btn-press cursor-pointer"
-              >
-                <span>Continue</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+            {/* Time Slot + Duration */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-black uppercase tracking-wider text-ink">
+                  Time Window
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['morning', 'afternoon', 'evening'] as const).map((slotKey) => {
+                    const isSelected = selectedTimeSlot === slotKey;
+                    const slot = timeSlotMap[slotKey];
+                    const SlotIcon = slot.icon;
+                    return (
+                      <button
+                        key={slotKey}
+                        type="button"
+                        onClick={() => setSelectedTimeSlot(slotKey)}
+                        className={`rounded-xl border-2 border-ink py-2 px-1 text-center transition cursor-pointer flex flex-col items-center gap-0.5 ${
+                          isSelected
+                            ? 'bg-ink text-white shadow-brutal-xs'
+                            : 'bg-white hover:bg-paper text-ink'
+                        }`}
+                      >
+                        <SlotIcon className="h-3.5 w-3.5" />
+                        <span className="font-display text-[11px] font-black leading-none">
+                          {slot.label}
+                        </span>
+                        <span className="text-[9px] font-bold opacity-80 leading-none">
+                          {slot.hours}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black uppercase tracking-wider text-ink">
+                    Duration
+                  </label>
+                  <span className="text-[11px] font-black text-emerald-700">
+                    ₹{price.totalPayable} total
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[1, 2, 3].map((hrs) => {
+                    const isSelected = duration === hrs;
+                    return (
+                      <button
+                        key={hrs}
+                        type="button"
+                        onClick={() => setDuration(hrs)}
+                        className={`rounded-xl border-2 border-ink py-2.5 font-display text-xs font-black cursor-pointer transition ${
+                          isSelected
+                            ? 'bg-lime text-ink shadow-brutal-xs'
+                            : 'bg-white hover:bg-paper text-ink'
+                        }`}
+                      >
+                        {hrs} {hrs === 1 ? 'Hr' : 'Hrs'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </div>
-        )}
 
-        {/* STEP 4: LOCATION */}
-        {step === 4 && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="space-y-1.5 text-center">
-              <h2 className="font-display text-2xl sm:text-3xl font-black text-ink">
-                Where would you like to meet?
-              </h2>
-              <p className="text-xs sm:text-sm font-bold text-ink-muted max-w-md mx-auto">
-                Public places only, for everyone's comfort and safety.
-              </p>
-            </div>
+            {/* Public Meeting Place */}
+            <div className="space-y-2 rounded-2xl border-2 border-ink bg-white p-3.5 shadow-brutal-xs">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-black uppercase tracking-wider text-ink">
+                  Public Spot in {cityDisplayName}
+                </label>
+                <span className="text-[10px] font-bold text-ink-muted">Tap or type</span>
+              </div>
 
-            {/* Quick Picks */}
-            <div className="space-y-2">
-              <label className="block text-xs font-black uppercase tracking-wider text-ink">
-                Quick picks for {selectedActivityMeta.name} in {cityDisplayName}
-              </label>
-
-              <div className="flex flex-wrap gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                 {quickVenues.map((v) => {
                   const isSelected = meetingPlace === v;
                   return (
@@ -724,10 +670,10 @@ export default function BookPage({ params }: BookPageProps) {
                       key={v}
                       type="button"
                       onClick={() => setMeetingPlace(v)}
-                      className={`px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-bold transition cursor-pointer ${
+                      className={`shrink-0 px-2.5 py-1 rounded-lg border-2 border-ink text-[11px] font-bold transition cursor-pointer ${
                         isSelected
-                          ? 'bg-ink text-white shadow-brutal-xs'
-                          : 'bg-white hover:bg-paper text-ink'
+                          ? 'bg-ink text-white'
+                          : 'bg-paper hover:bg-paper-deep text-ink'
                       }`}
                     >
                       {v}
@@ -735,148 +681,84 @@ export default function BookPage({ params }: BookPageProps) {
                   );
                 })}
               </div>
+
+              <OpenLocationInput
+                mode="place"
+                cityContext={cityDisplayName === 'your city' ? '' : cityDisplayName}
+                value={meetingPlace}
+                onChange={(val) => setMeetingPlace(val)}
+                showLeadingIcon
+                placeholder={`Search or type cafe, mall, park in ${cityDisplayName}`}
+                inputClassName="w-full rounded-xl border-2 border-ink bg-paper py-2 font-display text-xs font-bold text-ink focus:outline-none focus:bg-white"
+              />
             </div>
 
-            {/* Custom Public Place Input */}
-            <div className="space-y-1.5 pt-2">
-              <label className="block text-xs font-black uppercase tracking-wider text-ink">
-                Name a {selectedActivityMeta.name.toLowerCase()} spot or public place in {cityDisplayName}
-              </label>
-              <div className="relative">
-                <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted" />
-                <input
-                  type="text"
-                  value={meetingPlace}
-                  onChange={(e) => setMeetingPlace(e.target.value)}
-                  placeholder={`e.g., ${quickVenues[0] || `Public venue in ${cityDisplayName}`}`}
-                  className="w-full rounded-xl border-2 border-ink bg-white pl-10 pr-4 py-3 font-display text-sm font-bold text-ink focus:outline-none focus:shadow-brutal"
-                />
-              </div>
-              <p className="text-[11px] font-bold text-ink-muted">
-                Always choose a public venue. Your companion will review and confirm the location before accepting. Type or pick a meeting place to continue.
-              </p>
-            </div>
-
-            <div className="flex gap-3 pt-4">
-              <button
-                type="button"
-                onClick={handlePrevStep}
-                className="rounded-2xl border-2 border-ink bg-white px-5 py-3 font-display text-xs font-black text-ink hover:bg-paper transition cursor-pointer"
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={handleNextStep}
-                disabled={!meetingPlace.trim()}
-                className="flex-1 flex items-center justify-center gap-2 rounded-2xl border-3 border-ink bg-ink text-white py-3 font-display text-sm font-black shadow-brutal hover:bg-black transition btn-press cursor-pointer disabled:opacity-50"
-              >
-                <span>Continue</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+            <button
+              type="button"
+              onClick={handleNextStep}
+              disabled={meetingPlace.trim().length < 3}
+              className="w-full flex items-center justify-between rounded-2xl border-3 border-ink bg-ink text-white px-5 py-3.5 font-display text-sm font-black shadow-brutal hover:bg-black transition btn-press cursor-pointer disabled:opacity-45"
+            >
+              <span>Review Booking</span>
+              <span className="inline-flex items-center gap-1.5 text-lime">
+                ₹{price.totalPayable} <ArrowRight className="h-4 w-4" />
+              </span>
+            </button>
+          </motion.div>
         )}
 
-        {/* STEP 5: REVIEW & ESCROW PAYMENT */}
-        {step === 5 && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="space-y-1.5 text-center">
-              <h2 className="font-display text-2xl sm:text-3xl font-black text-ink">
-                Review your meetup
-              </h2>
-              <p className="text-xs sm:text-sm font-bold text-ink-muted">
-                Make sure everything looks right.
-              </p>
-            </div>
-
-            {/* Meetup Summary Card */}
-            <div className="rounded-3xl border-3 border-ink bg-white p-5 sm:p-6 shadow-brutal space-y-4">
-              <div className="flex items-center gap-3 border-b-2 border-ink/10 pb-4">
-                <div className="relative h-12 w-12 rounded-full overflow-hidden border-2 border-ink">
-                  <HostAvatar
-                    name={companion.name}
-                    avatarUrl={companion.avatarUrl}
-                    gender={companion.gender}
-                    size="md"
-                    sizes="48px"
-                  />
-                </div>
+        {/* STEP 2: REVIEW & ESCROW PAYMENT */}
+        {step === 2 && (
+          <motion.div
+            key="book-step-2"
+            initial={{ opacity: 0, y: 14, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: REVEAL_TRANSITION }}
+            exit={{ opacity: 0, y: -10, transition: CLOSURE_TRANSITION }}
+            className="space-y-4"
+          >
+            {/* Compact Meetup Summary Card */}
+            <div className="rounded-2xl border-3 border-ink bg-white p-4 shadow-brutal space-y-3">
+              <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <h3 className="font-display text-base font-black text-ink">
-                    {companion.name}
-                  </h3>
-                  <span className="text-xs font-extrabold text-ink-muted">
-                    {companion.area}, {companion.city}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div>
-                  <span className="block text-[11px] font-black uppercase text-ink-muted">Activity</span>
+                  <span className="block text-[10px] font-black uppercase text-ink-muted">Activity</span>
                   <span className="font-display font-black text-ink capitalize">
-                    {selectedActivity.replace(/-/g, ' ')} · {duration} {duration === 1 ? 'hour' : 'hours'}
+                    {selectedActivity.replace(/-/g, ' ')} · {duration}h
                   </span>
                 </div>
-
                 <div>
-                  <span className="block text-[11px] font-black uppercase text-ink-muted">Date &amp; time</span>
+                  <span className="block text-[10px] font-black uppercase text-ink-muted">When</span>
                   <span className="font-display font-black text-ink">
-                    {activeDateObj.label}, {activeDateObj.dateStr} · {selectedTimeLabel}
+                    {activeDateObj.label}, {activeDateObj.dateStr}
                   </span>
                 </div>
-
                 <div>
-                  <span className="block text-[11px] font-black uppercase text-ink-muted">Place</span>
-                  <span className="font-display font-black text-ink">
-                    {meetingPlace}
-                  </span>
+                  <span className="block text-[10px] font-black uppercase text-ink-muted">Slot</span>
+                  <span className="font-display font-black text-ink">{selectedTimeLabel}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-black uppercase text-ink-muted">Public Spot</span>
+                  <span className="font-display font-black text-ink truncate block">{meetingPlace}</span>
                 </div>
               </div>
 
-              {/* Price Breakdown */}
-              <div className="rounded-2xl border-2 border-ink bg-paper p-4 space-y-1 border-t-2">
-                <div className="flex justify-between items-baseline font-display">
-                  <div>
-                    <span className="text-sm font-black text-ink block">Total today</span>
-                    <span className="text-[11px] font-bold text-ink-muted">for {duration} {duration === 1 ? 'hour' : 'hours'} · Price includes GST</span>
-                  </div>
-                  <span className="text-xl font-black text-ink">₹{price.totalPayable}</span>
+              <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-paper px-3.5 py-2.5">
+                <div>
+                  <span className="text-xs font-black text-ink block">Total payable today</span>
+                  <span className="text-[10px] font-bold text-ink-muted">
+                    {duration} hr{duration > 1 ? 's' : ''} · incl. GST &amp; Escrow
+                  </span>
                 </div>
+                <span className="font-display text-xl font-black text-ink">₹{price.totalPayable}</span>
               </div>
             </div>
 
-            {/* Meetzy Club Escrow Protection Guarantee */}
-            <div className="rounded-2xl border border-ink/30 bg-paper p-4 text-xs text-ink-soft space-y-2 leading-relaxed">
-              <div className="flex items-center gap-1.5 font-display font-black text-ink text-xs">
-                <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
-                <span>Protected by Meetzy Club: your payment is held until you meet.</span>
-              </div>
-              <p>
-                Cancelled before completion, declined, or expired after 12 hours? We deduct a 25% cancellation and gateway processing fee and refund 75% directly back to the card or UPI you paid with. If your host confirms and fails to turn up, tap &ldquo;No, it didn&apos;t happen&rdquo; on the meetup and our team checks it.
-              </p>
-              <p>
-                Booked for {duration} {duration === 1 ? 'hour' : 'hours'}. If you both want longer on the day, you can ask {companion.name} for extra time.
-              </p>
-              <p>
-                Need another time later? Ask from your dashboard; {companion.name} confirms it.
-              </p>
-              <p className="text-[11px] font-medium text-ink-muted pt-1 border-t border-ink/10">
-                Payments are processed securely by Razorpay. Questions?{' '}
-                <Link href="/contact" className="underline font-bold text-ink hover:text-ink-muted">
-                  Contact The Meetzy Club Team
-                </Link>
-              </p>
-            </div>
-
-            {/* Member Details Input */}
+            {/* Member Details + Platonic Pledge */}
             <div className="rounded-2xl border-2 border-ink bg-white p-4 space-y-3">
-              <span className="text-xs font-black uppercase text-ink block">
-                Your Details for Host Confirmation
+              <span className="text-[11px] font-black uppercase tracking-wider text-ink block">
+                Your Contact for Host Check-In
               </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
                   type="text"
                   value={memberName}
@@ -893,7 +775,7 @@ export default function BookPage({ params }: BookPageProps) {
                     if (isAuthenticated && (user?.phone || memberProfile?.phone)) return;
                     setMemberPhone(e.target.value.replace(/\D/g, ''));
                   }}
-                  placeholder="10-digit Phone (+91)"
+                  placeholder="10-digit Mobile (+91)"
                   className={`rounded-xl border-2 border-ink px-3 py-2 font-mono text-xs font-bold text-ink focus:outline-none ${
                     isAuthenticated && (user?.phone || memberProfile?.phone)
                       ? 'bg-paper-deep/60 cursor-not-allowed'
@@ -902,8 +784,7 @@ export default function BookPage({ params }: BookPageProps) {
                 />
               </div>
 
-              {/* Platonic Checkbox */}
-              <div className="flex items-start gap-2 pt-1">
+              <label htmlFor="review-platonic" className="flex items-start gap-2 pt-0.5 cursor-pointer">
                 <input
                   id="review-platonic"
                   type="checkbox"
@@ -911,74 +792,61 @@ export default function BookPage({ params }: BookPageProps) {
                   onChange={(e) => setAgreedPlatonic(e.target.checked)}
                   className="mt-0.5 h-4 w-4 rounded border-2 border-ink text-ink focus:ring-0 cursor-pointer"
                 />
-                <label htmlFor="review-platonic" className="text-xs font-bold text-ink-soft cursor-pointer">
-                  I agree to keep this meetup strictly platonic in a public place.
-                </label>
-              </div>
-            </div>
-
-            {/* Payment Method (Razorpay Real-Money Escrow Only) */}
-            <div className="space-y-2">
-              <label className="block text-xs font-black uppercase tracking-wider text-ink">
-                Payment Method
-              </label>
-              <div className="p-3.5 rounded-2xl border-2 border-ink bg-ink text-white shadow-brutal flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-display text-xs font-black">
-                  <CreditCard className="h-4 w-4 text-lime" />
-                  <span>Razorpay / UPI / Cards</span>
-                </div>
-                <span className="rounded-lg bg-lime px-2 py-0.5 text-[10px] font-black uppercase text-ink">
-                  Escrow Protected
+                <span className="text-xs font-bold text-ink-soft">
+                  I agree to keep this meetup strictly platonic at the chosen public spot.
                 </span>
-              </div>
-              <p className="text-[11px] font-bold text-ink-muted">
-                Meetup bookings require real INR via Razorpay Escrow. Chat Coins are used exclusively for in-app messaging.
-              </p>
+              </label>
             </div>
 
-            {/* Step 5 Validation Check */}
+            {/* Compact Escrow Note */}
+            <div className="flex items-start gap-2 rounded-xl border border-ink/25 bg-paper px-3.5 py-2.5 text-[11px] font-semibold text-ink-soft">
+              <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+              <span>
+                Held safely in Razorpay Escrow until you check in. If declined or cancelled beforehand, 75% refunds automatically to your UPI/card.
+              </span>
+            </div>
+
             {(() => {
               const isNameValid = Boolean(memberName && memberName.trim().length >= 2);
               const isPhoneValid = memberPhone.replace(/\D/g, '').length === 10;
               const isPlatonicValid = Boolean(agreedPlatonic);
-              const isStep5Valid = isNameValid && isPhoneValid && isPlatonicValid;
+              const isFormValid = isNameValid && isPhoneValid && isPlatonicValid;
 
               return (
                 <>
-                  {!isStep5Valid && (
-                    <div className="rounded-2xl border-2 border-amber-500 bg-amber-50 p-3.5 text-xs font-bold text-amber-950 space-y-1">
-                      <span className="font-black uppercase text-[11px] text-amber-900 block">Required to proceed with booking:</span>
-                      <ul className="list-disc list-inside space-y-0.5 text-[11px] text-amber-900/90 pl-1">
-                        {!isNameValid && <li>Enter your full name (at least 2 characters)</li>}
-                        {!isPhoneValid && <li>Enter 10-digit mobile number ({memberPhone.replace(/\D/g, '').length}/10 entered)</li>}
-                        {!isPlatonicValid && <li>Confirm the 100% platonic meetup agreement</li>}
-                      </ul>
+                  {!isFormValid && (
+                    <div className="rounded-xl border-2 border-amber-500 bg-amber-50 px-3.5 py-2.5 text-[11px] font-bold text-amber-950">
+                      {!isNameValid
+                        ? 'Enter your name (min 2 chars).'
+                        : !isPhoneValid
+                        ? `Enter your 10-digit mobile number (${memberPhone.replace(/\D/g, '').length}/10).`
+                        : 'Confirm the platonic meetup checkbox above.'}
                     </div>
                   )}
 
-                  <div className="flex gap-3 pt-2">
+                  <div className="flex gap-2.5 pt-1">
                     <button
                       type="button"
                       onClick={handlePrevStep}
-                      className="rounded-2xl border-2 border-ink bg-white px-5 py-3.5 font-display text-xs font-black text-ink hover:bg-paper transition cursor-pointer"
+                      className="rounded-2xl border-2 border-ink bg-white px-4 py-3 font-display text-xs font-black text-ink hover:bg-paper transition cursor-pointer"
                     >
-                      Back
+                      Edit Plan
                     </button>
                     <button
                       type="button"
                       onClick={handleFinalBookingAndPayment}
-                      disabled={isSubmitting || !isStep5Valid}
-                      className="flex-1 flex items-center justify-center gap-2 rounded-2xl border-3 border-ink bg-lime text-ink py-3.5 font-display text-sm font-black shadow-brutal hover:bg-sunny transition btn-press cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      disabled={isSubmitting || !isFormValid}
+                      className="flex-1 flex items-center justify-center gap-2 rounded-2xl border-3 border-ink bg-lime text-ink py-3 font-display text-sm font-black shadow-brutal hover:bg-sunny transition btn-press cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {isSubmitting ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin text-ink" />
-                          <span>Processing Escrow...</span>
+                          <span>Opening Razorpay...</span>
                         </>
                       ) : (
                         <>
                           <ShieldCheck className="h-4 w-4 text-emerald-800" />
-                          <span>Pay ₹{price.totalPayable} &amp; Request Meetup</span>
+                          <span>Pay ₹{price.totalPayable} &amp; Book</span>
                         </>
                       )}
                     </button>
@@ -986,8 +854,9 @@ export default function BookPage({ params }: BookPageProps) {
                 </>
               );
             })()}
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </main>
 
       <Footer />

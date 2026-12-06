@@ -71,7 +71,7 @@ export function mapApiCompanionToCard(c: any): Companion {
     name: c.displayName || c.name,
     age: Number(c.age) || 24,
     gender: normalizeCompanionGender(c.gender),
-    city: (c.citySlug || (c.city ? String(c.city).toLowerCase() : "chandigarh")).trim(),
+    city: (c.citySlug || (c.city ? String(c.city).toLowerCase() : "")).trim(),
     area: c.locality || c.area || c.city || "",
     tagline: c.shortBio || c.tagline || "",
     about: c.bio || c.about || c.shortBio || "",
@@ -79,8 +79,8 @@ export function mapApiCompanionToCard(c: any): Companion {
     languages: Array.isArray(c.spokenLanguages) && c.spokenLanguages.length > 0
       ? c.spokenLanguages
       : Array.isArray(c.languages)
-      ? c.languages
-      : ["English", "Hindi"],
+        ? c.languages
+        : ["English", "Hindi"],
     hourlyRate: Number(c.hourlyRate) || 499,
     verifiedId: true,
     verifiedPhoto: true,

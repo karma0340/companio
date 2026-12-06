@@ -7,6 +7,7 @@ import { X, Coins, ShieldCheck, Lock, ArrowRight, CheckCircle2, Loader2 } from '
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/components/ui/toast';
 import { CoinTopupModal } from '@/components/chat/coin-topup-modal';
+import { AnimeModal } from '@/components/motion/anime-overlay';
 
 interface MessageHostModalProps {
   isOpen: boolean;
@@ -66,19 +67,13 @@ export function MessageHostModal({
     };
   }, [isOpen, isAuthenticated, companionId]);
 
-  if (!isOpen) return null;
-
   const currentCoins = user?.coinBalance ?? 0;
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-ink/60 backdrop-blur-sm animate-in fade-in duration-200"
-        onClick={onClose}
-      >
+      <AnimeModal isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-md">
         <div
-          className="relative w-full max-w-md rounded-3xl border-3 border-ink bg-white p-5 sm:p-7 shadow-brutal-lg text-ink space-y-4"
-          onClick={(e) => e.stopPropagation()}
+          className="relative w-full rounded-3xl border-3 border-ink bg-white p-5 sm:p-7 shadow-brutal-lg text-ink space-y-4"
         >
           <button
             type="button"
@@ -211,7 +206,7 @@ export function MessageHostModal({
             </div>
           )}
         </div>
-      </div>
+      </AnimeModal>
 
       <CoinTopupModal
         isOpen={showTopup}

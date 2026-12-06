@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
 import { FilterBar } from '@/components/companion/filter-bar';
@@ -11,44 +10,12 @@ import { Companion, ActivityCategory } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { mapApiCompanionToCard } from '@/lib/companion-mapper';
 import { Search, Loader2, ChevronDown } from 'lucide-react';
+import { RevealCard } from '@/components/motion/anime-reveal';
+import { RivePlayer } from '@/components/ui/rive-player';
 
 const PAGE_SIZE = 12;
 
 type HostGenderFilter = 'all' | 'female' | 'male';
-
-interface SearchSyncProps {
-  onSync: (
-    city: string,
-    activity: ActivityCategory | 'all',
-    freeToday: boolean,
-    weekendOnly: boolean,
-    gender: HostGenderFilter,
-    q: string
-  ) => void;
-}
-
-function SearchParamsSync({ onSync }: SearchSyncProps) {
-  const searchParams = useSearchParams();
-
-  useEffect(() => {
-    const city = searchParams.get('city') || 'all';
-    const activity = (searchParams.get('activity') as ActivityCategory) || 'all';
-    const freeToday = searchParams.get('freeToday') === 'true';
-    const weekendOnly = searchParams.get('weekendOnly') === 'true';
-    const womenOnly = searchParams.get('womenOnly') === 'true';
-    const rawGender = (searchParams.get('gender') || '').toLowerCase();
-    const gender: HostGenderFilter =
-      rawGender === 'male'
-        ? 'male'
-        : rawGender === 'female' || womenOnly
-        ? 'female'
-        : 'all';
-    const q = searchParams.get('q') || '';
-    onSync(city, activity, freeToday, weekendOnly, gender, q);
-  }, [searchParams, onSync]);
-
-  return null;
-}
 
 interface ExploreClientProps {
   initialCompanions: Companion[];
@@ -158,26 +125,6 @@ export function ExploreClient({
     fetchCompanionsPage(1, false);
   }, [fetchCompanionsPage]);
 
-  const handleSyncParams = useCallback(
-    (
-      city: string,
-      activity: ActivityCategory | 'all',
-      freeToday: boolean,
-      weekend: boolean,
-      gender: HostGenderFilter,
-      q: string
-    ) => {
-      setSelectedCity(city);
-      setSelectedActivity(activity);
-      setFreeTodayOnly(freeToday);
-      setWeekendOnly(weekend);
-      setSelectedGender(gender);
-      setSearchQuery(q);
-      setDebouncedQuery(q.trim());
-    },
-    []
-  );
-
   const handleReset = () => {
     setSelectedCity('all');
     setSelectedActivity('all');
@@ -190,31 +137,30 @@ export function ExploreClient({
 
   return (
     <div className="min-h-screen flex flex-col bg-paper">
-      <Suspense fallback={null}>
-        <SearchParamsSync onSync={handleSyncParams} />
-      </Suspense>
-
       <Navbar />
 
-      <main className="flex-1 py-10 sm:py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-1.5">
-              <Badge variant="lime" size="sm">
-                Verified Directory
-              </Badge>
-              <Badge variant="lavender" size="sm">
-                100% Platonic Meetups
-              </Badge>
+      <main className="flex-1 py-4 sm:py-10">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+            <div>
+              <div className="hidden sm:inline-flex items-center gap-1.5 mb-2">
+                <Badge variant="lime" size="sm">
+                  Verified Hosts
+                </Badge>
+                <Badge variant="lavender" size="sm">
+                  100% Platonic
+                </Badge>
+              </div>
+              <h1 className="font-display text-xl sm:text-4xl font-black text-ink tracking-tight">
+                Explore Hosts
+              </h1>
+              <p className="hidden sm:block mt-1 font-body text-sm text-ink-soft max-w-2xl">
+                Pick a city and activity, view verified profiles, and book safely with escrow protection.
+              </p>
             </div>
-
-            <h1 className="font-display text-3xl sm:text-5xl font-black text-ink tracking-tight">
-              Explore Verified Local Companions
-            </h1>
-
-            <p className="font-body text-sm sm:text-base text-ink-soft max-w-3xl leading-relaxed">
-              Browse mobile-verified local companions across India. Filter by city, hobby, or availability, compare profiles side-by-side, save favorites, and book safely with escrow protection.
-            </p>
+            <span className="font-display text-[11px] sm:text-xs font-black uppercase text-ink-muted">
+              <strong className="text-ink">{totalMatches}</strong> verified hosts
+            </span>
           </div>
 
           <FilterBar
@@ -238,27 +184,28 @@ export function ExploreClient({
           {isLoading ? (
             <div
               aria-label="Loading verified companions"
-              className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5"
+              className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5"
             >
               {Array.from({ length: PAGE_SIZE }).map((_, idx) => (
                 <CompanionCardSkeleton key={idx} />
               ))}
             </div>
           ) : companionsList.length > 0 ? (
-            <div className="space-y-8">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            <div className="space-y-6 sm:space-y-8">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5">
                 {companionsList.map((companion, idx) => (
-                  <CompanionCard
-                    key={companion.id}
-                    companion={companion}
-                    priority={idx < 4}
-                  />
+                  <RevealCard key={companion.id} index={idx}>
+                    <CompanionCard
+                      companion={companion}
+                      priority={idx < 4}
+                    />
+                  </RevealCard>
                 ))}
               </div>
 
               <div className="flex flex-col items-center justify-center gap-3 pt-2">
                 <p className="font-display text-xs font-black uppercase tracking-wider text-ink-muted">
-                  Showing {companionsList.length} of {totalMatches} verified hosts
+                  Showing {companionsList.length} of {totalMatches} hosts
                 </p>
 
                 {hasMore && (
@@ -266,16 +213,16 @@ export function ExploreClient({
                     type="button"
                     disabled={isLoadingMore}
                     onClick={() => fetchCompanionsPage(page + 1, true)}
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-lime px-7 py-3 font-display text-sm font-black text-ink shadow-brutal hover:bg-sunny transition-all btn-press cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-lime px-6 py-2.5 sm:py-3 font-display text-xs sm:text-sm font-black text-ink shadow-brutal hover:bg-sunny transition-all btn-press cursor-pointer disabled:opacity-50"
                   >
                     {isLoadingMore ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin text-ink" />
-                        <span>Loading more hosts...</span>
+                        <span>Loading...</span>
                       </>
                     ) : (
                       <>
-                        <span>Show More Companions</span>
+                        <span>Show More Hosts</span>
                         <ChevronDown className="h-4 w-4" />
                       </>
                     )}
@@ -284,22 +231,26 @@ export function ExploreClient({
               </div>
             </div>
           ) : (
-            <div className="rounded-3xl border-brutal bg-white p-12 text-center space-y-4 shadow-brutal-sm max-w-md mx-auto">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-brutal bg-sunny shadow-brutal-sm text-ink">
-                <Search className="h-8 w-8 stroke-[2.25]" />
+            <div className="py-10 sm:py-16 px-4 text-center space-y-4 max-w-md mx-auto">
+              <div className="mx-auto flex h-36 w-36 sm:h-44 sm:w-44 items-center justify-center overflow-visible bg-transparent">
+                <RivePlayer
+                  src="/rive/standby-happy.riv"
+                  className="h-full w-full"
+                  fallback={<Search className="h-9 w-9 stroke-[2.25] text-ink" />}
+                />
               </div>
-              <h3 className="font-display text-xl font-black text-ink">
-                No companions found matching these filters
+              <h3 className="font-display text-lg sm:text-xl font-black text-ink">
+                No hosts match these filters
               </h3>
               <p className="font-body text-xs sm:text-sm text-ink-soft">
-                Try clearing your search query or selecting a different city or activity.
+                Clear filters or try another city or activity.
               </p>
               <button
                 type="button"
                 onClick={handleReset}
                 className="inline-flex items-center gap-2 rounded-xl border-brutal bg-lime px-5 py-2.5 font-display text-xs font-black text-ink shadow-brutal-sm btn-press cursor-pointer"
               >
-                <span>Reset All Filters</span>
+                <span>Reset Filters</span>
               </button>
             </div>
           )}

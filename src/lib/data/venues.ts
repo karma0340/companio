@@ -862,7 +862,7 @@ const GENERIC_ACTIVITY_TEMPLATES: Record<ActivityCategory, (cityName: string) =>
 
 export function normalizeVenueCitySlug(cityInput?: string | null): string {
   const raw = (cityInput || '').trim().toLowerCase();
-  if (!raw) return 'chandigarh';
+  if (!raw) return '';
 
   const bySlugOrName = CITIES.find(
     (c) => c.slug.toLowerCase() === raw || c.name.toLowerCase() === raw

@@ -31,6 +31,8 @@ import { useCollectionsStore } from '@/lib/store/useCollectionsStore';
 import { AvatarVector } from '@/components/ui/avatar-vector';
 import { HostAvatar } from '@/components/ui/host-avatar';
 import { isCustomHostPhoto } from '@/lib/avatar';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ANIME_POP_SPRING, CLOSURE_TRANSITION } from '@/lib/motion';
 
 export function Navbar() {
   const router = useRouter();
@@ -285,8 +287,14 @@ export function Navbar() {
                     )}
                   </button>
 
+                  <AnimatePresence>
                   {isNotificationsOpen && (
-                    <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border-brutal bg-white p-3 shadow-brutal-lg z-50 space-y-3 animate-in fade-in">
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.92, y: -8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0, transition: ANIME_POP_SPRING }}
+                      exit={{ opacity: 0, scale: 0.94, y: -6, transition: CLOSURE_TRANSITION }}
+                      className="origin-top-right absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border-brutal bg-white p-3 shadow-brutal-lg z-50 space-y-3"
+                    >
                       {/* Dropdown Header */}
                       <div className="flex items-center justify-between border-b-brutal-sm pb-2">
                         <div className="flex items-center gap-2">
@@ -407,8 +415,9 @@ export function Navbar() {
                           ))
                         )}
                       </div>
-                    </div>
+                    </motion.div>
                   )}
+                  </AnimatePresence>
                 </div>
 
                 <div className="relative">
@@ -451,8 +460,14 @@ export function Navbar() {
                   <ChevronDown className="h-3.5 w-3.5 text-ink" />
                 </button>
 
+                <AnimatePresence>
                 {isUserMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-60 rounded-2xl border-brutal bg-white p-2.5 shadow-brutal-lg z-50 space-y-1 animate-in fade-in">
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.92, y: -8 }}
+                    animate={{ opacity: 1, scale: 1, y: 0, transition: ANIME_POP_SPRING }}
+                    exit={{ opacity: 0, scale: 0.94, y: -6, transition: CLOSURE_TRANSITION }}
+                    className="origin-top-right absolute right-0 mt-2 w-60 rounded-2xl border-brutal bg-white p-2.5 shadow-brutal-lg z-50 space-y-1"
+                  >
                     {/* Header Details */}
                     <div className="border-b-brutal-sm p-2 pb-2.5 flex items-center gap-2.5">
                       {activeAvatarUrl ? (
@@ -626,8 +641,9 @@ export function Navbar() {
                         <span>Sign Out</span>
                       </button>
                     </div>
-                  </div>
+                  </motion.div>
                 )}
+                </AnimatePresence>
               </div>
             </div>
             ) : (

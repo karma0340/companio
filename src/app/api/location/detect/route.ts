@@ -24,6 +24,7 @@ const CITY_COORDINATES: CityMapping[] = [
   { slug: "kolkata", name: "Kolkata", state: "West Bengal", lat: 22.5726, lng: 88.3639, defaultArea: "Park Street" },
   { slug: "chennai", name: "Chennai", state: "Tamil Nadu", lat: 13.0827, lng: 80.2707, defaultArea: "Adyar" },
   { slug: "ahmedabad", name: "Ahmedabad", state: "Gujarat", lat: 23.0225, lng: 72.5714, defaultArea: "Bodakdev" },
+  { slug: "surat", name: "Surat", state: "Gujarat", lat: 21.1702, lng: 72.8311, defaultArea: "Vesu" },
 ];
 
 function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -37,6 +38,60 @@ function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): 
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
   return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+function extractClientIp(req: NextRequest): string {
+  const forwardedFor = req.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const first = forwardedFor.split(",")[0]?.trim();
+    if (first && first !== "::1" && first !== "127.0.0.1") {
+      return first;
+    }
+  }
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp && realIp !== "::1" && realIp !== "127.0.0.1") {
+    return realIp;
+  }
+  return "";
+}
+
+async function detectCityViaOpenIpApi(clientIp: string): Promise<{ city: string; region: string } | null> {
+  // Open IP Geolocation APIs (ipwho.is -> geojs fallback, no API keys required)
+  const ipPath = clientIp ? encodeURIComponent(clientIp) : "";
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(`https://ipwho.is/${ipPath}`, { signal: controller.signal, cache: "no-store" });
+    clearTimeout(tid);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && data?.city) {
+        return { city: String(data.city), region: String(data.region || data.country || "India") };
+      }
+    }
+  } catch {
+    // try geojs next
+  }
+
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 2500);
+    const url = clientIp
+      ? `https://get.geojs.io/v1/ip/geo/${encodeURIComponent(clientIp)}.json`
+      : `https://get.geojs.io/v1/ip/geo.json`;
+    const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    clearTimeout(tid);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.city) {
+        return { city: String(data.city), region: String(data.region || data.country || "India") };
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return null;
 }
 
 export async function GET(req: NextRequest) {
@@ -129,7 +184,7 @@ export async function GET(req: NextRequest) {
         source = "nearest";
       }
     } else {
-      // Path B: Automatic Edge IP City detection when GPS isn't supplied
+      // Path B: Edge IP City detection or Open IP Geolocation API (no guessed fallback)
       source = "ip";
       const ipCityRaw = decodeURIComponent(req.headers.get("x-vercel-ip-city") || "").trim();
       const ipRegionRaw = decodeURIComponent(req.headers.get("x-vercel-ip-country-region") || "").trim();
@@ -140,11 +195,27 @@ export async function GET(req: NextRequest) {
         detectedCityName = norm.name;
         detectedState = norm.state;
       } else {
-        detectedCitySlug = "chandigarh";
-        detectedCityName = "Chandigarh";
-        detectedState = "Punjab/Haryana";
-        detectedArea = "Sector 17";
+        const clientIp = extractClientIp(req);
+        const openIpGeo = await detectCityViaOpenIpApi(clientIp);
+        if (openIpGeo?.city) {
+          const norm = normalizeCityDescriptor(openIpGeo.city, openIpGeo.region || "India");
+          detectedCitySlug = norm.slug;
+          detectedCityName = norm.name;
+          detectedState = norm.state;
+        }
       }
+    }
+
+    if (!detectedCityName || !detectedCitySlug) {
+      return NextResponse.json({
+        success: false,
+        source,
+        city: "",
+        cityName: "",
+        state: "",
+        area: "",
+        error: "Unable to detect location automatically. Type or select your city.",
+      });
     }
 
     // Automatically ensure detected city exists in PostgreSQL

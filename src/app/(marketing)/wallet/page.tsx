@@ -19,6 +19,7 @@ import {
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/components/ui/toast';
 import { loadRazorpayScript } from '@/lib/payments/razorpay';
+import { triggerCelebration } from '@/components/ui/celebration';
 
 interface WalletDetails {
   user: {
@@ -194,6 +195,7 @@ export default function WalletPage() {
             });
             const verifyData = await verifyRes.json();
             if (verifyData.success) {
+              triggerCelebration(`+${verifyData.bonus.totalCoins} Chat Coins Credited!`, 'payment');
               toast({
                 title: 'Payment Successful',
                 description: `Successfully recharged ${verifyData.bonus.totalCoins} coins!`,

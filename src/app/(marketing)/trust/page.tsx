@@ -16,9 +16,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
 export const metadata: Metadata = {
-  title: "Trust, Mobile Verification & Safety Architecture | Meetzy Club",
+  title: "Trust, Mobile Verification & Safety Architecture | Meetzy.club",
   description:
-    "Complete transparency on how Meetzy Club verifies mobile numbers via live OTP, reviews profile photos, and enforces public meetup rules without collecting Aadhaar or biometrics.",
+    "Complete transparency on how Meetzy.club (Surat, Gujarat) verifies mobile numbers via live OTP, reviews profile photos, and enforces public meetup rules without collecting Aadhaar or biometrics.",
 };
 
 export default function TrustPage() {

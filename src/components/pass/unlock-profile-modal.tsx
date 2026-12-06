@@ -17,6 +17,7 @@ import { openRazorpayCheckout } from '@/lib/payments/razorpay';
 import { useToast } from '@/components/ui/toast';
 import { PASS_TIER_OPTIONS } from '@/lib/data';
 import { PassTier } from '@/types';
+import { AnimeModal } from '@/components/motion/anime-overlay';
 
 interface UnlockProfileModalProps {
   isOpen: boolean;
@@ -51,8 +52,6 @@ export function UnlockProfileModal({
 
   // Payment loading state
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-
-  if (!isOpen) return null;
 
   const currentOption = PASS_TIER_OPTIONS.find((t) => t.tier === selectedTier) || PASS_TIER_OPTIONS[1];
   const maskedName = companion?.name
@@ -229,10 +228,9 @@ export function UnlockProfileModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-ink/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <AnimeModal isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-lg">
       <div
-        className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border-3 border-ink bg-white p-5 sm:p-7 shadow-brutal-lg text-ink"
-        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-h-[92vh] overflow-y-auto rounded-3xl border-3 border-ink bg-white p-5 sm:p-7 shadow-brutal-lg text-ink"
       >
         {/* Close Button */}
         <button
@@ -512,6 +510,6 @@ export function UnlockProfileModal({
           </div>
         </div>
       </div>
-    </div>
+    </AnimeModal>
   );
 }

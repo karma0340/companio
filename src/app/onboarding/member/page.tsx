@@ -13,6 +13,9 @@ import { useAuth } from '@/context/auth-context';
 import { CITIES } from '@/lib/data/cities';
 import { AvatarVector, GenderType } from '@/components/ui/avatar-vector';
 import { validateIndianMobileNumber } from '@/lib/phone';
+import { OpenLocationInput } from '@/components/ui/open-location-input';
+import { detectCurrentLocation } from '@/lib/location-client';
+import { triggerCelebration } from '@/components/ui/celebration';
 
 interface OnboardingFormValues {
   fullName: string;
@@ -26,6 +29,7 @@ interface OnboardingFormValues {
 }
 
 const POPULAR_QUICK_CITIES = [
+  { slug: 'surat', label: 'Surat' },
   { slug: 'chandigarh', label: 'Chandigarh' },
   { slug: 'mohali', label: 'Mohali' },
   { slug: 'panchkula', label: 'Panchkula' },
@@ -47,13 +51,14 @@ export default function MemberOnboardingPage() {
     area: string;
   } | null>(null);
   const [selectedGender, setSelectedGender] = useState<GenderType | null>(null);
+  const [showMoreDetails, setShowMoreDetails] = useState(false);
 
   const { register, handleSubmit, setValue, watch } = useForm<OnboardingFormValues>({
     defaultValues: {
       fullName: '',
       phone: '',
       gender: 'male',
-      city: 'bengaluru',
+      city: '',
       area: '',
       bio: '',
       emergencyContact: '',
@@ -70,8 +75,8 @@ export default function MemberOnboardingPage() {
       (memberProfile?.fullName && memberProfile.fullName !== 'Member' && memberProfile.fullName !== 'Meetzy Club Member'
         ? memberProfile.fullName
         : user?.name && user.name !== 'Member'
-        ? user.name
-        : '') || '';
+          ? user.name
+          : '') || '';
     if (dbName) {
       setValue('fullName', dbName);
     }
@@ -99,17 +104,18 @@ export default function MemberOnboardingPage() {
     if (dbEmergency) {
       setValue('emergencyContact', dbEmergency);
     }
-    // Auto-detect city seamlessly via Edge IP if user has not saved a city yet
+    // Auto-detect city & area seamlessly via GPS (if permitted) or IP when no city is saved yet
     if (!dbCity && typeof window !== 'undefined') {
-      fetch('/api/location/detect')
-        .then((r) => r.json())
-        .then((d) => {
-          if (d?.success && d?.cityName) {
-            setValue('city', d.cityName);
-            setLocationDetected({ cityName: d.cityName, area: d.area || '' });
+      detectCurrentLocation({ allowBrowserGpsIfGranted: true }).then((d) => {
+        if (d?.success && (d.cityName || d.city)) {
+          const detectedName = d.cityName || d.city;
+          setValue('city', detectedName, { shouldValidate: true });
+          if (d.area) {
+            setValue('area', d.area, { shouldValidate: true });
           }
-        })
-        .catch(() => {});
+          setLocationDetected({ cityName: detectedName, area: d.area || '' });
+        }
+      });
     }
   }, [user, memberProfile, hasSessionPhone, sessionPhoneDigits, setValue]);
 
@@ -123,98 +129,49 @@ export default function MemberOnboardingPage() {
   }, [setValue]);
 
   const currentCity = watch('city');
+  const currentArea = watch('area');
   const fullName = watch('fullName');
   const phoneInput = watch('phone');
   const emergencyContact = watch('emergencyContact');
   const phoneCheck = validateIndianMobileNumber(phoneInput || '');
   const isNameValid = Boolean(fullName && fullName.trim().length >= 2);
   const isPhoneValid = hasSessionPhone || phoneCheck.isValid;
+  const isCityValid = Boolean(currentCity && currentCity.trim().length >= 2);
   const isEmergencyValid = !emergencyContact || emergencyContact.trim().length === 0 || emergencyContact.replace(/\D/g, '').length === 10;
   const isGenderValid = selectedGender !== null;
-  const canSubmit = isNameValid && isPhoneValid && isEmergencyValid && isGenderValid;
+  const canSubmit = isNameValid && isPhoneValid && isCityValid && isEmergencyValid && isGenderValid;
 
   const handleGenderSelect = (gender: 'female' | 'male') => {
     setSelectedGender(gender);
     setValue('gender', gender);
   };
 
-  const handleQuickCitySelect = (slug: string) => {
-    setValue('city', slug, { shouldValidate: true });
+  const handleQuickCitySelect = (label: string) => {
+    setValue('city', label, { shouldValidate: true });
     setLocationDetected(null);
   };
 
-  const handleDetectLiveLocation = () => {
-    const fallbackIpDetect = async () => {
-      try {
-        const res = await fetch('/api/location/detect');
-        const data = await res.json();
-        if (res.ok && data.success) {
-          setValue('city', data.cityName || data.city, { shouldValidate: true });
-          if (data.area) setValue('area', data.area, { shouldValidate: true });
-          setLocationDetected({ cityName: data.cityName, area: data.area || '' });
-          toast.success(
-            `Location detected: ${data.cityName}${data.area ? ` (${data.area})` : ''}`,
-            'Location Detected'
-          );
-          return true;
-        }
-      } catch {
-        // ignore
-      }
-      return false;
-    };
-
-    if (typeof window === 'undefined' || !navigator.geolocation) {
-      setDetectingLocation(true);
-      fallbackIpDetect().finally(() => setDetectingLocation(false));
-      return;
-    }
-
+  const handleDetectLiveLocation = async () => {
     setDetectingLocation(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-
-          const res = await fetch(`/api/location/detect?lat=${lat}&lng=${lng}`);
-          const data = await res.json();
-
-          if (res.ok && data.success) {
-            setValue('city', data.cityName || data.city, { shouldValidate: true });
-            if (data.area) {
-              setValue('area', data.area, { shouldValidate: true });
-            }
-            setLocationDetected({
-              cityName: data.cityName,
-              area: data.area || '',
-            });
-            toast.success(
-              `Live location set to ${data.cityName}${data.area ? ` (${data.area})` : ''}`,
-              'Location Detected'
-            );
-          } else {
-            await fallbackIpDetect();
-          }
-        } catch {
-          await fallbackIpDetect();
-        } finally {
-          setDetectingLocation(false);
+    try {
+      const detected = await detectCurrentLocation({ promptGps: true });
+      if (detected?.success && (detected.cityName || detected.city)) {
+        const name = detected.cityName || detected.city;
+        setValue('city', name, { shouldValidate: true });
+        if (detected.area) {
+          setValue('area', detected.area, { shouldValidate: true });
         }
-      },
-      async () => {
-        const ok = await fallbackIpDetect();
-        setDetectingLocation(false);
-        if (!ok) {
-          toast.error('Please enter your city below or allow location access.', 'Location Check');
-        }
-      },
-      {
-        timeout: 8000,
-        enableHighAccuracy: true,
-        maximumAge: 60000,
+        setLocationDetected({ cityName: name, area: detected.area || '' });
+        toast.success(
+          `Location detected: ${name}${detected.area ? ` (${detected.area})` : ''}`,
+          'Location Detected'
+        );
+      } else {
+        toast.error('Could not auto-detect city. Search or type your city below.', 'Location Check');
       }
-    );
+    } finally {
+      setDetectingLocation(false);
+    }
   };
 
   const onSubmit = async (data: OnboardingFormValues) => {
@@ -284,7 +241,8 @@ export default function MemberOnboardingPage() {
       }
 
       await refreshSession();
-      toast.success('Your profile is ready! Welcome to Meetzy Club.', 'Profile Completed');
+      triggerCelebration('Welcome to Meetzy.club! Profile Live', 'register');
+      toast.success('Your profile is ready! Welcome to Meetzy.club.', 'Profile Completed');
       router.push('/dashboard');
     } catch (err) {
       const isNetwork = typeof navigator !== 'undefined' && (!navigator.onLine || (err instanceof Error && err.message.toLowerCase().includes('fetch')));
@@ -405,11 +363,10 @@ export default function MemberOnboardingPage() {
                   readOnly={hasSessionPhone}
                   {...register('phone')}
                   placeholder="Enter 10-digit mobile number"
-                  className={`w-full rounded-xl border-brutal pl-12 pr-4 py-3 font-mono text-sm font-bold text-ink focus:outline-none ${
-                    hasSessionPhone
-                      ? 'bg-paper-deep/50 cursor-not-allowed'
-                      : 'bg-paper-deep/30 focus:bg-white focus:shadow-brutal'
-                  }`}
+                  className={`w-full rounded-xl border-brutal pl-12 pr-4 py-3 font-mono text-sm font-bold text-ink focus:outline-none ${hasSessionPhone
+                    ? 'bg-paper-deep/50 cursor-not-allowed'
+                    : 'bg-paper-deep/30 focus:bg-white focus:shadow-brutal'
+                    }`}
                 />
               </div>
               {!hasSessionPhone && phoneInput && !phoneCheck.isValid ? (
@@ -460,111 +417,124 @@ export default function MemberOnboardingPage() {
               )}
 
               {/* Quick-tap City Pills */}
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold text-ink-muted">
-                  Quick Select City:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {POPULAR_QUICK_CITIES.map((c) => (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {POPULAR_QUICK_CITIES.map((c) => {
+                  const isActive =
+                    (currentCity || '').toLowerCase() === c.slug ||
+                    (currentCity || '').toLowerCase() === c.label.toLowerCase();
+                  return (
                     <button
                       key={c.slug}
                       type="button"
-                      onClick={() => handleQuickCitySelect(c.slug)}
-                      className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${currentCity === c.slug
+                      onClick={() => handleQuickCitySelect(c.label)}
+                      className={`shrink-0 px-2.5 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${isActive
                         ? 'border-ink bg-ink text-paper shadow-brutal-xs'
                         : 'border-ink/30 bg-white text-ink hover:border-ink hover:bg-paper-deep'
                         }`}
                     >
                       {c.label}
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
 
-              {/* City Auto-Input & Area Input */}
+              {/* Open-API City & Area Search Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1.5">
                   <label className="block font-display text-[11px] font-black uppercase text-ink">
                     Your City
                   </label>
-                  <input
-                    type="text"
-                    list="member-city-suggestions"
-                    placeholder="Type or detect any city (e.g. Indore, Bengaluru)"
-                    {...register('city')}
-                    className="w-full rounded-xl border-brutal bg-white px-3 py-2.5 font-display text-sm font-bold text-ink focus:outline-none focus:shadow-brutal"
+                  <OpenLocationInput
+                    mode="city"
+                    value={currentCity || ''}
+                    onChange={(val) => setValue('city', val, { shouldValidate: true })}
+                    onSelectSuggestion={(item) => setValue('city', item.cityName || item.value, { shouldValidate: true })}
+                    placeholder="Search any city in India (e.g. Surat, Indore)"
+                    inputClassName="w-full rounded-xl border-brutal bg-white px-3 py-2.5 font-display text-sm font-bold text-ink focus:outline-none focus:shadow-brutal"
                   />
-                  <datalist id="member-city-suggestions">
-                    {CITIES.map((c) => (
-                      <option key={c.slug} value={c.name} />
-                    ))}
-                  </datalist>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block font-display text-[11px] font-black uppercase text-ink">
-                    Neighbourhood / Area
+                    Neighbourhood / Area (Optional)
                   </label>
-                  <input
-                    type="text"
-                    {...register('area')}
-                    placeholder="e.g. Sector 17, Phase 7, Indiranagar"
-                    className="w-full rounded-xl border-brutal bg-white px-3 py-2.5 font-display text-sm font-bold text-ink focus:outline-none focus:shadow-brutal"
+                  <OpenLocationInput
+                    mode="place"
+                    cityContext={currentCity || ''}
+                    value={currentArea || ''}
+                    onChange={(val) => setValue('area', val, { shouldValidate: true })}
+                    placeholder="Search area or sector..."
+                    inputClassName="w-full rounded-xl border-brutal bg-white px-3 py-2.5 font-display text-sm font-bold text-ink focus:outline-none focus:shadow-brutal"
                   />
                 </div>
               </div>
             </div>
 
-            {/* About You */}
-            <div className="space-y-1.5">
-              <label className="block font-display text-xs font-black uppercase text-ink">
-                About You (Optional)
-              </label>
-              <textarea
-                rows={2}
-                {...register('bio')}
-                placeholder="e.g. Love coffee chats, gym workouts, and exploring new cafes."
-                className="w-full rounded-xl border-brutal bg-paper-deep/30 px-3.5 py-2.5 font-display text-xs sm:text-sm font-bold text-ink focus:bg-white focus:outline-none focus:shadow-brutal"
-              />
-            </div>
+            {/* Optional Bio, Emergency Contact & Referral Toggle */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowMoreDetails((prev) => !prev)}
+                className="text-xs font-black text-ink-muted hover:text-ink underline underline-offset-4 cursor-pointer"
+              >
+                {showMoreDetails
+                  ? 'Hide optional details −'
+                  : '+ Add bio, emergency contact or referral code (optional)'}
+              </button>
 
-            {/* Emergency Contact */}
-            <div className="space-y-1.5">
-              <label className="block font-display text-xs font-black uppercase text-ink">
-                Emergency Contact Number (Optional)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xs font-black text-ink-muted">
-                  +91
-                </span>
-                <input
-                  type="tel"
-                  maxLength={10}
-                  {...register('emergencyContact')}
-                  placeholder="10-digit mobile number"
-                  className="w-full rounded-xl border-brutal bg-paper-deep/30 pl-12 pr-4 py-3 font-mono text-sm font-bold text-ink focus:bg-white focus:outline-none focus:shadow-brutal"
-                />
+              <div className={showMoreDetails ? 'space-y-4 pt-3 mt-2 border-t border-ink/10' : 'hidden'}>
+                {/* About You */}
+                <div className="space-y-1.5">
+                  <label className="block font-display text-xs font-black uppercase text-ink">
+                    About You (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    {...register('bio')}
+                    placeholder="e.g. Love coffee chats, gym workouts, and exploring new cafes."
+                    className="w-full rounded-xl border-brutal bg-paper-deep/30 px-3.5 py-2.5 font-display text-xs sm:text-sm font-bold text-ink focus:bg-white focus:outline-none focus:shadow-brutal"
+                  />
+                </div>
+
+                {/* Emergency Contact */}
+                <div className="space-y-1.5">
+                  <label className="block font-display text-xs font-black uppercase text-ink">
+                    Emergency Contact Number (Optional)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xs font-black text-ink-muted">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      maxLength={10}
+                      {...register('emergencyContact')}
+                      placeholder="10-digit mobile number"
+                      className="w-full rounded-xl border-brutal bg-paper-deep/30 pl-12 pr-4 py-3 font-mono text-sm font-bold text-ink focus:bg-white focus:outline-none focus:shadow-brutal"
+                    />
+                  </div>
+                  <span className="text-[11px] text-ink-muted">
+                    Kept strictly confidential. Used only if SOS is triggered during a meetup.
+                  </span>
+                </div>
+
+                {/* Referral Code */}
+                <div className="space-y-1.5">
+                  <label className="block font-display text-xs font-black uppercase text-ink">
+                    Referral Code (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={10}
+                    {...register('referralCode')}
+                    placeholder="e.g. HLTCC8QF"
+                    className="w-full rounded-xl border-brutal bg-paper-deep/30 px-3.5 py-3 font-mono text-sm font-bold text-ink uppercase focus:bg-white focus:outline-none focus:shadow-brutal"
+                  />
+                  <span className="text-[11px] text-ink-muted">
+                    Were you invited by a friend? Enter their referral code so they earn 50 chat coins after your first meetup!
+                  </span>
+                </div>
               </div>
-              <span className="text-[11px] text-ink-muted">
-                Kept strictly confidential. Used only if SOS is triggered during a meetup.
-              </span>
-            </div>
-
-            {/* Referral Code */}
-            <div className="space-y-1.5">
-              <label className="block font-display text-xs font-black uppercase text-ink">
-                Referral Code (Optional)
-              </label>
-              <input
-                type="text"
-                maxLength={10}
-                {...register('referralCode')}
-                placeholder="e.g. HLTCC8QF"
-                className="w-full rounded-xl border-brutal bg-paper-deep/30 px-3.5 py-3 font-mono text-sm font-bold text-ink uppercase focus:bg-white focus:outline-none focus:shadow-brutal"
-              />
-              <span className="text-[11px] text-ink-muted">
-                Were you invited by a friend? Enter their referral code so they earn 50 chat coins after your first meetup!
-              </span>
             </div>
 
             {!canSubmit && (
@@ -572,6 +542,7 @@ export default function MemberOnboardingPage() {
                 {!isGenderValid && <div>• Please select your gender (Male or Female).</div>}
                 {!isNameValid && <div>• Please enter your full name (at least 2 characters).</div>}
                 {!isPhoneValid && <div>• Please enter a valid 10-digit Indian mobile number.</div>}
+                {!isCityValid && <div>• Please search, type, or auto-detect your city.</div>}
                 {!isEmergencyValid && <div>• Emergency contact number must be exactly 10 digits.</div>}
               </div>
             )}

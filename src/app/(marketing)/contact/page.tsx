@@ -129,11 +129,10 @@ export default function ContactPage() {
                             type="button"
                             key={cat.id}
                             onClick={() => setSelectedCategory(cat.id)}
-                            className={`flex items-center gap-2 border-2 border-ink p-3 text-left transition ${
-                              isSelected
-                                ? "bg-lime font-black shadow-brutal"
-                                : "bg-paper font-bold hover:bg-black/5"
-                            }`}
+                            className={`flex items-center gap-2 border-2 border-ink p-3 text-left transition ${isSelected
+                              ? "bg-lime font-black shadow-brutal"
+                              : "bg-paper font-bold hover:bg-black/5"
+                              }`}
                           >
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className="text-xs truncate">{cat.label}</span>
@@ -234,8 +233,9 @@ export default function ContactPage() {
                 </span>
                 <h3 className="text-sm font-black uppercase text-ink">Grievance Officer</h3>
                 <div className="text-xs font-bold text-ink/80 space-y-1">
-                  <p>Contact: Meetzy Club Trust &amp; Grievance Team</p>
+                  <p>Contact: Meetzy.club Trust &amp; Grievance Team</p>
                   <p>Designation: Grievance Redressal Officer</p>
+                  <p>Office Location: Surat, Gujarat, India</p>
                   <p>Email: <a href="mailto:meetzyclub@gmail.com" className="underline">meetzyclub@gmail.com</a></p>
                   <p>Response SLA: Within 24-48 hours</p>
                 </div>
@@ -244,7 +244,8 @@ export default function ContactPage() {
               <div className="border-brutal shadow-brutal bg-white p-6 space-y-3">
                 <h3 className="text-sm font-black uppercase text-ink">Official Platform</h3>
                 <div className="text-xs font-bold text-ink/80 space-y-1">
-                  <p>Meetzy Club</p>
+                  <p>Owned &amp; Operated by: Meetzy.club</p>
+                  <p>Registered Base: Surat, Gujarat, India</p>
                   <p>
                     Instagram:{' '}
                     <a
@@ -256,7 +257,7 @@ export default function ContactPage() {
                       @meetzy.club
                     </a>
                   </p>
-                  <p>Website: meetzy.club (India)</p>
+                  <p>Website: https://www.meetzy.club</p>
                 </div>
               </div>
 

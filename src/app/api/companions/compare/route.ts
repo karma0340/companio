@@ -29,8 +29,8 @@ async function loadUserCompareList(userId: string) {
   const companions = rows.map((r) =>
     mapApiCompanionToCard({
       ...r.companion,
-      city: r.companion.city?.name || "Chandigarh",
-      citySlug: r.companion.city?.slug || "chandigarh",
+      city: r.companion.city?.name || "",
+      citySlug: r.companion.city?.slug || "",
       hourlyRate: Number(r.companion.hourlyRate),
     })
   );

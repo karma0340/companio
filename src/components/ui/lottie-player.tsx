@@ -20,7 +20,7 @@ export function LottiePlayer({ src, className = '', style, loop = true }: Lottie
   if (!mounted) {
     return (
       <div
-        className={`relative flex items-center justify-center ${className}`}
+        className={`relative flex items-center justify-center overflow-visible bg-transparent ${className}`}
         style={{ width: '100%', height: '100%', ...style }}
         aria-hidden="true"
       />
@@ -29,7 +29,7 @@ export function LottiePlayer({ src, className = '', style, loop = true }: Lottie
 
   return (
     <div
-      className={`relative flex items-center justify-center ${className}`}
+      className={`relative flex items-center justify-center overflow-visible bg-transparent ${className}`}
       style={{ width: '100%', height: '100%', ...style }}
       aria-hidden="true"
     >

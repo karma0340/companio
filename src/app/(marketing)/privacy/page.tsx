@@ -7,8 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { ShieldCheck, Lock, EyeOff, Server, FileText, CheckCircle2 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — Digital Personal Data Protection (DPDP) Act 2023 Compliant",
-  description: "Official privacy policy explaining what data we collect, what we never collect, encryption standards, and user data rights under Indian law.",
+  title: "Privacy Policy — Digital Personal Data Protection (DPDP) Act 2023 Compliant | Meetzy.club",
+  description: "Official privacy policy for Meetzy.club explaining what data we collect, what we never collect, encryption standards, and user data rights under Indian law.",
 };
 
 export default function PrivacyPage() {
@@ -78,7 +78,7 @@ export default function PrivacyPage() {
                 1. Introduction &amp; Privacy by Default
               </h2>
               <p>
-                Meetzy Club (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;the Platform&rdquo;) respects the privacy rights of our users. This Privacy Policy outlines our procedures concerning the collection, storage, use, and protection of personal data provided by members and companions in accordance with the <strong>Digital Personal Data Protection (DPDP) Act 2023</strong> and the <strong>Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011</strong>.
+                Meetzy.club (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;the Platform&rdquo;) respects the privacy rights of our users. This Privacy Policy outlines our procedures concerning the collection, storage, use, and protection of personal data provided by members and companions in accordance with the <strong>Digital Personal Data Protection (DPDP) Act 2023</strong> and the <strong>Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011</strong>.
               </p>
             </section>
 
@@ -170,11 +170,12 @@ export default function PrivacyPage() {
                 7. Grievance Redressal Officer
               </h2>
               <p>
-                In accordance with the Information Technology Act 2000 and the DPDP Act 2023, the designated Grievance Officer for Meetzy Club is:
+                In accordance with the Information Technology Act 2000 and the DPDP Act 2023, the designated Grievance Officer for Meetzy.club is:
               </p>
               <div className="rounded-xl border border-ink/20 bg-paper p-3.5 space-y-1 font-mono text-xs text-ink">
-                <p><strong>Grievance Officer:</strong> Meetzy Club Trust &amp; Compliance Desk</p>
-                <p><strong>Platform:</strong> Meetzy Club (India)</p>
+                <p><strong>Grievance Officer:</strong> Meetzy.club Trust &amp; Compliance Desk</p>
+                <p><strong>Platform &amp; Licensor:</strong> Meetzy.club</p>
+                <p><strong>Office Location:</strong> Surat, Gujarat, India</p>
                 <p><strong>Email:</strong> meetzyclub@gmail.com</p>
                 <p><strong>Response SLA:</strong> Acknowledgement within 24 hours, resolution within 15 days</p>
               </div>

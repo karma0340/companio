@@ -82,19 +82,29 @@
   box-shadow: 7px 7px 0 0 #141414;
 }
 
-/* Tactile physical press state for buttons and interactive items */
+/* Tactile GPU-composited press state for buttons and interactive items */
 .btn-press {
-  transition: transform 100ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 100ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-press:hover {
-  transform: translate(-1px, -1px);
+  transform: translate3d(-1px, -1px, 0);
   box-shadow: 5px 5px 0 0 #141414;
 }
 
 .btn-press:active {
-  transform: translate(2px, 2px);
+  transform: translate3d(2px, 2px, 0) scale(0.985);
   box-shadow: 1px 1px 0 0 #141414;
+}
+
+.card-hover-pop {
+  will-change: transform;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-hover-pop:hover {
+  transform: translate3d(-2px, -3px, 0);
 }
 
 /* Subtly animated badge pulse */

@@ -33,6 +33,8 @@ import { useWebOtp } from "@/hooks/use-web-otp";
 import { triggerCelebration } from "@/components/ui/celebration";
 import { processAvatarUploadFile } from "@/lib/image-upload";
 import { HostAvatar } from "@/components/ui/host-avatar";
+import { OpenLocationInput } from "@/components/ui/open-location-input";
+import { detectCurrentLocation } from "@/lib/location-client";
 import { getGenderMeta, getHostInitial, isCustomHostPhoto } from "@/lib/avatar";
 
 function CompanionApplyForm() {
@@ -64,14 +66,14 @@ function CompanionApplyForm() {
     fullName: "",
     gender: "female",
     phone: "",
-    city: "Chandigarh",
+    city: "",
     locality: "",
     travelRadiusKm: 10,
     age: "",
     displayName: "",
     bio: "",
     hourlyRate: "499",
-    languages: "English, Hindi, Punjabi",
+    languages: "English, Hindi",
     activities: ["Coffee & Conversations", "Cafe Hopping"],
     availability: ["Weekdays (Mon-Fri)", "Weekends (Sat-Sun)"],
     preferredVenues: ["Artisan Coffee Shops", "Open Promenades & Parks"],
@@ -141,18 +143,15 @@ function CompanionApplyForm() {
           );
           next.city = matchedCity ? matchedCity.name : rawCity;
         } else if (typeof window !== "undefined") {
-          fetch("/api/location/detect")
-            .then((r) => r.json())
-            .then((d) => {
-              if (d?.success && d?.cityName) {
-                setFormData((cur) => ({
-                  ...cur,
-                  city: d.cityName,
-                  locality: cur.locality || d.area || "",
-                }));
-              }
-            })
-            .catch(() => {});
+          detectCurrentLocation({ allowBrowserGpsIfGranted: true }).then((d) => {
+            if (d?.success && (d.cityName || d.city)) {
+              setFormData((cur) => ({
+                ...cur,
+                city: cur.city || d.cityName || d.city,
+                locality: cur.locality || d.area || "",
+              }));
+            }
+          });
         }
 
         const dbArea = hostProfile?.locality || memberProfile?.area || user?.area || "";
@@ -278,7 +277,7 @@ function CompanionApplyForm() {
         return;
       }
       await refreshSession();
-      triggerCelebration("Mobile Verified! +50 Chat Coins");
+      triggerCelebration("Mobile Verified! +50 Chat Coins", "register");
       toast.success("Mobile number verified! Continue with your Host Profile.", "Verified");
     } catch {
       setAuthError("Verification error. Please retry.");
@@ -539,7 +538,7 @@ function CompanionApplyForm() {
                 setConfirmedPackName(res.packName || selectedPack.name);
                 setIsSubmitted(true);
                 window.scrollTo({ top: 0, behavior: "smooth" });
-                triggerCelebration("Host Profile Live on Meetzy Club!");
+                triggerCelebration("Host Profile Live on Meetzy.club!", "payment");
                 await refreshSession();
                 toast.success(`${selectedPack.name} activated!`, "Host Profile Live");
               } else {
@@ -954,44 +953,18 @@ function CompanionApplyForm() {
                           </label>
                           <button
                             type="button"
-                            onClick={() => {
-                              const fallbackIp = async () => {
-                                try {
-                                  const r = await fetch("/api/location/detect");
-                                  const d = await r.json();
-                                  if (d?.success && d?.cityName) {
-                                    setFormData((cur) => ({
-                                      ...cur,
-                                      city: d.cityName,
-                                      locality: cur.locality || d.area || "",
-                                    }));
-                                    toast.success(`City set to ${d.cityName}`, "Location Detected");
-                                  }
-                                } catch {}
-                              };
-                              if (navigator.geolocation) {
-                                navigator.geolocation.getCurrentPosition(
-                                  async (pos) => {
-                                    try {
-                                      const r = await fetch(`/api/location/detect?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
-                                      const d = await r.json();
-                                      if (d?.success && d?.cityName) {
-                                        setFormData((cur) => ({
-                                          ...cur,
-                                          city: d.cityName,
-                                          locality: cur.locality || d.area || "",
-                                        }));
-                                        toast.success(`City set to ${d.cityName}`, "Location Detected");
-                                        return;
-                                      }
-                                    } catch {}
-                                    fallbackIp();
-                                  },
-                                  () => fallbackIp(),
-                                  { timeout: 6000 }
-                                );
+                            onClick={async () => {
+                              const d = await detectCurrentLocation({ promptGps: true });
+                              if (d?.success && (d.cityName || d.city)) {
+                                const name = d.cityName || d.city;
+                                setFormData((cur) => ({
+                                  ...cur,
+                                  city: name,
+                                  locality: d.area || cur.locality || "",
+                                }));
+                                toast.success(`City set to ${name}`, "Location Detected");
                               } else {
-                                fallbackIp();
+                                toast.error("Could not detect city automatically. Search your city below.", "Location Check");
                               }
                             }}
                             className="inline-flex items-center gap-1 border border-ink bg-[#D4F7A5] px-2 py-0.5 text-[10px] font-black uppercase rounded cursor-pointer"
@@ -1000,31 +973,27 @@ function CompanionApplyForm() {
                             Auto-Detect
                           </button>
                         </div>
-                        <input
-                          type="text"
-                          list="host-apply-city-list"
-                          placeholder="Type or detect your city"
+                        <OpenLocationInput
+                          mode="city"
                           value={formData.city}
-                          onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                          className="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-bold text-ink focus:outline-none"
+                          onChange={(val) => setFormData({ ...formData, city: val })}
+                          onSelectSuggestion={(item) => setFormData({ ...formData, city: item.cityName || item.value })}
+                          placeholder="Search or type any city in India"
+                          inputClassName="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-bold text-ink focus:outline-none focus:bg-white"
                         />
-                        <datalist id="host-apply-city-list">
-                          {CITIES.map((c) => (
-                            <option key={c.slug} value={c.name} />
-                          ))}
-                        </datalist>
                       </div>
 
                       <div>
                         <label className="block text-xs font-black uppercase text-ink mb-1">
                           Preferred Locality / Area
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Sector 17, Indiranagar, Bandra"
+                        <OpenLocationInput
+                          mode="place"
+                          cityContext={formData.city}
                           value={formData.locality}
-                          onChange={(e) => setFormData({ ...formData, locality: e.target.value })}
-                          className="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-bold text-ink placeholder:text-ink/40 focus:outline-none"
+                          onChange={(val) => setFormData({ ...formData, locality: val })}
+                          placeholder="Search area, sector, or neighbourhood"
+                          inputClassName="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-bold text-ink placeholder:text-ink/40 focus:outline-none focus:bg-white"
                         />
                       </div>
                     </div>
@@ -1195,7 +1164,7 @@ function CompanionApplyForm() {
                         <input
                           type="text"
                           required
-                          placeholder="e.g. English, Hindi, Punjabi"
+                          placeholder="e.g. English, Hindi, Gujarati"
                           value={formData.languages}
                           onChange={(e) => setFormData({ ...formData, languages: e.target.value })}
                           className="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-bold text-ink placeholder:text-ink/40 focus:outline-none"
@@ -1204,10 +1173,10 @@ function CompanionApplyForm() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-black uppercase text-ink mb-2">
-                        Accepted Activities (Select all that apply)
+                      <label className="block text-xs font-black uppercase text-ink mb-1.5">
+                        Interests &amp; Activities
                       </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {AVAILABLE_ACTIVITIES.map((act) => {
                           const isSelected = formData.activities.includes(act);
                           return (
@@ -1215,8 +1184,8 @@ function CompanionApplyForm() {
                               type="button"
                               key={act}
                               onClick={() => handleActivityToggle(act)}
-                              className={`border-2 border-ink p-2.5 text-left text-xs transition cursor-pointer ${
-                                isSelected ? "bg-lime font-black shadow-brutal-sm" : "bg-paper font-bold hover:bg-black/5"
+                              className={`rounded-full border-2 border-ink px-3 py-1.5 text-xs transition cursor-pointer ${
+                                isSelected ? "bg-lime font-black shadow-brutal-xs" : "bg-paper font-bold hover:bg-white"
                               }`}
                             >
                               {act}
@@ -1228,15 +1197,15 @@ function CompanionApplyForm() {
 
                     <div>
                       <label className="block text-xs font-black uppercase text-ink mb-1">
-                        Short Bio / About You
+                        Short Bio (min 15 chars)
                       </label>
                       <textarea
                         required
-                        rows={3}
-                        placeholder="Tell members about yourself, your hobbies, favorite public spots, and topics you enjoy talking about..."
+                        rows={2}
+                        placeholder="Share what you enjoy doing in your city..."
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                        className="w-full border-2 border-ink bg-paper p-3 text-xs font-bold text-ink placeholder:text-ink/40 focus:outline-none"
+                        className="w-full border-2 border-ink bg-paper p-2.5 text-xs font-bold text-ink placeholder:text-ink/40 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1344,9 +1313,9 @@ function CompanionApplyForm() {
                     {/* Weekly Availability */}
                     <div>
                       <label className="block text-xs font-black uppercase text-ink mb-1.5">
-                        Weekly Availability
+                        Availability
                       </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                         {[
                           "Weekdays (Mon-Fri)",
                           "Weekends (Sat-Sun)",
@@ -1359,7 +1328,7 @@ function CompanionApplyForm() {
                               type="button"
                               key={item}
                               onClick={() => handleAvailabilityToggle(item)}
-                              className={`border-2 border-ink p-2 text-center text-xs font-black transition cursor-pointer ${
+                              className={`shrink-0 rounded-full border-2 border-ink px-3 py-1.5 text-xs font-black transition cursor-pointer ${
                                 isSelected ? "bg-lime text-ink shadow-brutal-xs" : "bg-paper text-ink-muted hover:bg-white"
                               }`}
                             >
@@ -1375,7 +1344,7 @@ function CompanionApplyForm() {
                       <label className="block text-xs font-black uppercase text-ink mb-1.5">
                         Preferred Public Venues
                       </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                         {[
                           "Artisan Coffee Shops",
                           "Open Promenades & Parks",
@@ -1388,7 +1357,7 @@ function CompanionApplyForm() {
                               type="button"
                               key={v}
                               onClick={() => handleVenueToggle(v)}
-                              className={`border-2 border-ink p-2 text-center text-xs font-black transition cursor-pointer ${
+                              className={`shrink-0 rounded-full border-2 border-ink px-3 py-1.5 text-xs font-black transition cursor-pointer ${
                                 isSelected ? "bg-sunny text-ink shadow-brutal-xs" : "bg-paper text-ink-muted hover:bg-white"
                               }`}
                             >
@@ -1399,61 +1368,36 @@ function CompanionApplyForm() {
                       </div>
                     </div>
 
-                    {/* 4 Safety Pledges */}
-                    <div className="space-y-2.5 pt-1">
-                      <label className="block text-xs font-black uppercase text-ink">
-                        Safety &amp; Community Commitments
+                    {/* Unified Host & Safety Agreement */}
+                    <div className="border-2 border-ink bg-white p-3.5 shadow-brutal-sm">
+                      <label className="flex items-start gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={
+                            formData.agreePublicOnly &&
+                            formData.agreePlatonic &&
+                            formData.agreeEscrowPin &&
+                            formData.agreeTerms
+                          }
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setFormData((prev) => ({
+                              ...prev,
+                              agreePublicOnly: checked,
+                              agreePlatonic: checked,
+                              agreeEscrowPin: checked,
+                              agreeTerms: checked,
+                            }));
+                          }}
+                          className="mt-0.5 h-4 w-4 border-2 border-ink accent-ink shrink-0"
+                        />
+                        <span className="text-xs font-bold text-ink leading-snug">
+                          I confirm I am 18+, agree to 100% platonic public meetups, accept 70/30 escrow PIN payouts, and agree to the{" "}
+                          <Link href="/terms" className="underline font-black">Terms</Link>,{" "}
+                          <Link href="/privacy" className="underline font-black">Privacy Policy</Link>, and{" "}
+                          <Link href="/community-guidelines" className="underline font-black">Guidelines</Link>.
+                        </span>
                       </label>
-
-                      <div className="border-2 border-ink bg-white p-3.5 space-y-3 shadow-brutal-sm">
-                        <label className="flex items-start gap-3 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={formData.agreePublicOnly}
-                            onChange={(e) => setFormData({ ...formData, agreePublicOnly: e.target.checked })}
-                            className="mt-0.5 h-4 w-4 border-2 border-ink accent-ink"
-                          />
-                          <span className="text-xs font-bold text-ink leading-relaxed">
-                            <strong>Strictly Public Places:</strong> 100% of meetups take place in open public venues (cafes, promenades, malls, museums). NEVER private homes or hotel rooms.
-                          </span>
-                        </label>
-
-                        <label className="flex items-start gap-3 cursor-pointer border-t border-ink/10 pt-2.5">
-                          <input
-                            type="checkbox"
-                            checked={formData.agreePlatonic}
-                            onChange={(e) => setFormData({ ...formData, agreePlatonic: e.target.checked })}
-                            className="mt-0.5 h-4 w-4 border-2 border-ink accent-ink"
-                          />
-                          <span className="text-xs font-bold text-ink leading-relaxed">
-                            <strong>100% Platonic &amp; Zero Tolerance:</strong> Strictly platonic social company only. Romantic or adult solicitation leads to immediate ban.
-                          </span>
-                        </label>
-
-                        <label className="flex items-start gap-3 cursor-pointer border-t border-ink/10 pt-2.5">
-                          <input
-                            type="checkbox"
-                            checked={formData.agreeEscrowPin}
-                            onChange={(e) => setFormData({ ...formData, agreeEscrowPin: e.target.checked })}
-                            className="mt-0.5 h-4 w-4 border-2 border-ink accent-ink"
-                          />
-                          <span className="text-xs font-bold text-ink leading-relaxed">
-                            <strong>70-30 Escrow Payout &amp; 4-Digit Start PIN:</strong> Session starts only when I enter the member&apos;s 4-digit PIN in person, and 70% of the meetup rate credits to my Host Wallet upon completion.
-                          </span>
-                        </label>
-
-                        <label className="flex items-start gap-3 cursor-pointer border-t border-ink/10 pt-2.5">
-                          <input
-                            type="checkbox"
-                            checked={formData.agreeTerms}
-                            onChange={(e) => setFormData({ ...formData, agreeTerms: e.target.checked })}
-                            className="mt-0.5 h-4 w-4 border-2 border-ink accent-ink"
-                          />
-                          <span className="text-xs font-bold text-ink leading-relaxed">
-                            <strong>Terms &amp; Privacy Agreement:</strong> I confirm I am 18+ and accept the <Link href="/terms" className="underline font-black">Terms of Service</Link>, <Link href="/privacy" className="underline font-black">Privacy Policy</Link>, and <Link href="/community-guidelines" className="underline font-black">Community Guidelines</Link>.
-                          </span>
-                        </label>
-                      </div>
                     </div>
                   </div>
                 )}
@@ -1463,14 +1407,12 @@ function CompanionApplyForm() {
                   {!canProceed && (
                     <p className="text-[11px] font-bold text-amber-800 bg-sunny/30 border border-ink/20 px-3 py-1.5 rounded-lg">
                       {step === 1
-                        ? "Complete your Full Legal Name, 10-digit Mobile Number, and Age (18+) to continue."
+                        ? "Complete your Full Name, 10-digit Mobile Number, City, and Age (18+) to continue."
                         : step === 2
-                        ? !avatarBase64
-                          ? "Please upload a clear Profile Avatar Photo to continue."
-                          : formData.bio.trim().length < 15
+                        ? formData.bio.trim().length < 15
                           ? "Write a short bio (at least 15 characters) to continue."
-                          : "Complete Display Name, Photo, Spoken Languages, Activities, and Bio to continue."
-                        : "Enter a valid Payout UPI ID, availability, preferred venues, and accept all 4 commitments."}
+                          : "Select at least 1 activity and enter Display Name & Languages to continue."
+                        : "Enter a valid Payout UPI ID, availability, preferred venues, and confirm the agreement."}
                     </p>
                   )}
                   <div className="flex items-center justify-between gap-2">

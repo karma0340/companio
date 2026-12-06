@@ -70,7 +70,7 @@ export async function getInitialAuthSnapshot(): Promise<InitialAuthSnapshot> {
       id: session.userId,
       fullName: session.name || "Member",
       phone: session.phone || "",
-      city: "bengaluru",
+      city: "",
       gender: undefined,
       onboardingCompleted: false,
     };
@@ -119,7 +119,7 @@ export async function getInitialAuthSnapshot(): Promise<InitialAuthSnapshot> {
         resolvedPhone &&
           (session.phoneVerified || (!dbUser.emailVerified && !dbUser.googleId))
       );
-      const resolvedCity = dbUser.city || dbUser.companion?.city?.slug || "bengaluru";
+      const resolvedCity = dbUser.city || dbUser.companion?.city?.slug || "";
       const resolvedArea = dbUser.area || dbUser.companion?.locality || "";
       const resolvedBio = dbUser.bio || dbUser.companion?.bio || "";
       const resolvedGender = dbUser.gender || dbUser.companion?.gender || undefined;

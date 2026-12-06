@@ -19,6 +19,11 @@ import {
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { BookingRecord } from "@/lib/bookings";
+import { RivePlayer } from "@/components/ui/rive-player";
+import { triggerCelebration } from "@/components/ui/celebration";
+import { PageShellLoader } from "@/components/ui/page-shell-loader";
+import { motion } from "framer-motion";
+import { ANIME_POP_SPRING } from "@/lib/motion";
 
 export default function BookingSuccessPage() {
   const searchParams = useSearchParams();
@@ -46,6 +51,7 @@ export default function BookingSuccessPage() {
       .then((data) => {
         if (data.success && data.booking) {
           setBooking(data.booking);
+          triggerCelebration("Meetup Confirmed! Escrow Protected", "meetup");
         }
       })
       .catch((err) => console.error("Error fetching booking:", err))
@@ -86,6 +92,15 @@ export default function BookingSuccessPage() {
 
   const pinDigits = (booking?.verificationPin || "7492").split("");
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-paper text-ink font-sans flex flex-col">
+        <Navbar />
+        <PageShellLoader variant="booking" label="Loading confirmation..." />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-paper text-ink font-sans flex flex-col justify-between">
       <Navbar />
@@ -93,9 +108,17 @@ export default function BookingSuccessPage() {
       <main className="flex-1 py-12 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl space-y-6">
           {/* Success Banner */}
-          <div className="border-brutal shadow-brutal bg-lime p-8 text-center space-y-3">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center border-3 border-ink bg-white shadow-brutal">
-              <CheckCircle2 className="h-8 w-8 text-ink" />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: ANIME_POP_SPRING }}
+            className="border-brutal shadow-brutal bg-lime p-6 sm:p-8 text-center space-y-3"
+          >
+            <div className="mx-auto flex h-36 w-36 sm:h-44 sm:w-44 md:h-48 md:w-48 items-center justify-center overflow-visible bg-transparent">
+              <RivePlayer
+                src="/rive/cloud-mascot.riv"
+                className="h-full w-full"
+                fallback={<CheckCircle2 className="h-10 w-10 text-ink" />}
+              />
             </div>
             <span className="inline-block border-2 border-ink bg-white px-3 py-0.5 text-xs font-black uppercase tracking-wider">
               Payment Held In Escrow
@@ -104,9 +127,9 @@ export default function BookingSuccessPage() {
               Meetup Request Confirmed
             </h1>
             <p className="text-xs sm:text-sm font-bold text-ink/80 max-w-md mx-auto">
-              Your meetup request #{booking?.bookingNumber || "CMP-2026"} has been placed. Your payment is safely locked in Meetzy Club Escrow and will only be released after the session is validated in person.
+              Your meetup request #{booking?.bookingNumber || "CMP-2026"} has been placed. Your payment is safely locked in Meetzy.club Escrow and will only be released after the session is validated in person.
             </p>
-          </div>
+          </motion.div>
 
           {/* Handshake PIN Card */}
           <div className="border-brutal shadow-brutal bg-white p-6 sm:p-8 text-center space-y-4">

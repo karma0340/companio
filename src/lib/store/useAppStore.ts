@@ -241,7 +241,11 @@ export const useAppStore = create<AppState>()(
 
       logout: async () => {
         try {
-          await fetch('/api/auth/logout', { method: 'POST' });
+          await fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+          });
         } catch (err) {
           console.error('Logout error:', err);
         } finally {
@@ -254,9 +258,12 @@ export const useAppStore = create<AppState>()(
             isLoading: false,
           });
           if (typeof window !== 'undefined') {
-            localStorage.removeItem('companio-auth-storage');
-            sessionStorage.clear();
-            window.location.href = '/';
+            try {
+              localStorage.removeItem('companio-auth-storage');
+              localStorage.removeItem('meetzy_saved_companions');
+              sessionStorage.clear();
+            } catch {}
+            window.location.replace('/');
           }
         }
       },

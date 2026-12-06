@@ -21,6 +21,8 @@ import { Badge } from '@/components/ui/badge';
 import { Logo } from '@/components/ui/logo';
 import { useAuth } from '@/context/auth-context';
 import { AvatarVector } from '@/components/ui/avatar-vector';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CLOSURE_TRANSITION, REVEAL_TRANSITION } from '@/lib/motion';
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -30,8 +32,6 @@ interface MobileDrawerProps {
 
 export function MobileDrawer({ isOpen, onClose, selectedCity }: MobileDrawerProps) {
   const { isAuthenticated, user, memberProfile, hostProfile, activeRole, logout } = useAuth();
-
-  if (!isOpen) return null;
 
   const formatMobileDisplay = (ph?: string | null) => {
     if (!ph) return '';
@@ -63,7 +63,15 @@ export function MobileDrawer({ isOpen, onClose, selectedCity }: MobileDrawerProp
       : user?.avatarUrl || hostProfile?.avatarUrl || null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-between bg-paper p-5 sm:p-6 overflow-y-auto pb-10 animate-in fade-in duration-200">
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="mobile-drawer-panel"
+          initial={{ opacity: 0, x: '100%' }}
+          animate={{ opacity: 1, x: 0, transition: REVEAL_TRANSITION }}
+          exit={{ opacity: 0, x: '100%', transition: CLOSURE_TRANSITION }}
+          className="fixed inset-0 z-50 flex flex-col justify-between bg-paper p-5 sm:p-6 overflow-y-auto pb-10"
+        >
       <div>
         {/* Header with Close Button */}
         <div className="flex items-center justify-between pb-3.5 border-b-brutal">
@@ -323,6 +331,8 @@ export function MobileDrawer({ isOpen, onClose, selectedCity }: MobileDrawerProp
           Need immediate safety help? Call National Helpline <span className="underline font-black text-ink">112</span>
         </div>
       </div>
-    </div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

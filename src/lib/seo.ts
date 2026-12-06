@@ -35,7 +35,7 @@ export function buildMetadata({
       title,
       description,
       url: canonicalPath,
-      siteName: 'Meetzy Club',
+      siteName: 'Meetzy.club',
       locale: 'en_IN',
       type,
       images: [

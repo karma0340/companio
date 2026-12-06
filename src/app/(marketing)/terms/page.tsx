@@ -7,8 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { ShieldAlert, CheckCircle2, Clock, RotateCcw, AlertTriangle, KeyRound } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: "Terms of Service — Platonic Rules, Escrow & User Agreement",
-  description: "Official terms and conditions governing Meetzy Club. Strict platonic public venue rules, escrow refunds, and 4-digit PIN verification.",
+  title: "Terms of Service — Platonic Rules, Escrow & User Agreement | Meetzy.club",
+  description: "Official terms, licensing, and conditions governing Meetzy.club. Strict platonic public venue rules, escrow refunds, and 4-digit PIN verification.",
 };
 
 export default function TermsPage() {
@@ -73,7 +73,7 @@ export default function TermsPage() {
                 1. Intermediary Technology Platform
               </h2>
               <p>
-                Meetzy Club is an electronic communications and intermediary software marketplace connecting independent adult individuals (&ldquo;Members&rdquo;) with local companions (&ldquo;Hosts&rdquo;) for friendly, strictly platonic social activities in public spaces. Meetzy Club is <strong>not</strong> an employer, agent, dating service, matrimonial bureau, or adult entertainment provider. Hosts operate as independent individuals who determine their own availability, activities, and hourly rates.
+                Meetzy.club is an electronic communications and intermediary software marketplace owned and licensed by Meetzy.club (Surat, Gujarat, India), connecting independent adult individuals (&ldquo;Members&rdquo;) with local companions (&ldquo;Hosts&rdquo;) for friendly, strictly platonic social activities in public spaces. Meetzy.club is <strong>not</strong> an employer, agent, dating service, matrimonial bureau, or adult entertainment provider. Hosts operate as independent individuals who determine their own availability, activities, and hourly rates.
               </p>
             </section>
 
@@ -180,10 +180,10 @@ export default function TermsPage() {
 
             <section className="space-y-3">
               <h2 className="font-display text-lg sm:text-xl font-black text-ink">
-                9. Limitation of Liability &amp; Governing Law
+                9. Ownership, Licensing &amp; Governing Law
               </h2>
               <p>
-                To the maximum extent permitted by Indian law, Meetzy Club shall not be liable for any indirect, incidental, or consequential damages resulting from interpersonal interactions during meetups. Users agree to indemnify and hold harmless Meetzy Club, its operators, and affiliates. These Terms are governed exclusively by the laws of India, with courts in New Delhi / Chandigarh possessing exclusive jurisdiction.
+                All platform trademarks, brand assets, software, interface designs, and service marks under Meetzy.club are exclusively owned by and licensed under Meetzy.club. Unauthorized copying, impersonation, scraping, or redistribution is strictly prohibited. To the maximum extent permitted by Indian law, Meetzy.club shall not be liable for any indirect, incidental, or consequential damages resulting from interpersonal interactions during meetups. Users agree to indemnify and hold harmless Meetzy.club, its owners, operators, and affiliates. These Terms are governed exclusively by the laws of India, with courts in Surat, Gujarat possessing exclusive jurisdiction.
               </p>
             </section>
 
@@ -192,7 +192,7 @@ export default function TermsPage() {
                 10. Contact &amp; Legal Support
               </h2>
               <p>
-                For legal inquiries, terms interpretation, or platform safety concerns, contact our legal team at{' '}
+                For legal inquiries, licensing notices, terms interpretation, or platform safety concerns, contact Meetzy.club (Surat, Gujarat, India) at{' '}
                 <a href="mailto:meetzyclub@gmail.com" className="font-bold underline text-ink">
                   meetzyclub@gmail.com
                 </a>{' '}

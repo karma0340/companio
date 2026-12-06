@@ -44,7 +44,7 @@ export async function GET() {
         age: c.age,
         gender: c.gender,
         avatarUrl: c.avatarUrl,
-        city: c.city?.name || "Chandigarh",
+        city: c.city?.name || "",
         locality: c.locality || "",
         travelRadiusKm: c.travelRadiusKm,
         bio: c.bio,

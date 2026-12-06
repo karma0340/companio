@@ -162,25 +162,25 @@ export function CompanionCard({
   };
 
   return (
-    <div className="group relative flex flex-col justify-between rounded-2xl border-2 border-ink bg-white p-3 shadow-brutal hover:shadow-brutal-lg transition-all duration-200">
+    <div className="group relative flex flex-col justify-between rounded-2xl border-2 border-ink bg-white p-2 sm:p-3 shadow-brutal hover:shadow-brutal-lg transition-all duration-200">
       <div>
         {/* Large Prominent Photo or Initial+Gender Avatar with Embedded Identity */}
         <Link href={`/companions/${companion.id}`} className="block">
-          <div className="relative aspect-[3.2/4] w-full overflow-hidden rounded-xl border-2 border-ink bg-paper-deep">
+          <div className="relative aspect-[3.3/4] sm:aspect-[3.2/4] w-full overflow-hidden rounded-xl border-2 border-ink bg-paper-deep">
             <HostAvatar
               name={companion.name}
               avatarUrl={companion.avatarUrl}
               gender={companion.gender}
               size="card"
               priority={priority}
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               imgClassName="object-cover transition-transform duration-300 group-hover:scale-105"
             />
 
             {/* Top-Left Status Tag */}
-            <div className="absolute top-2.5 left-2.5 z-20">
+            <div className="absolute top-2 left-2 z-20">
               <span
-                className={`rounded-full border border-ink/40 px-2.5 py-0.5 text-[10px] font-black uppercase text-ink shadow-brutal-xs ${
+                className={`rounded-full border border-ink/40 px-2 py-0.5 text-[9px] sm:text-[10px] font-black uppercase text-ink shadow-brutal-xs ${
                   companion.isFreeToday ? 'bg-[#D4F7A5]' : 'bg-lavender-soft/95'
                 }`}
               >
@@ -189,17 +189,17 @@ export function CompanionCard({
             </div>
 
             {/* Bottom Photo Gradient & Clean Identity */}
-            <div className="absolute inset-x-0 bottom-0 z-15 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 pt-10 text-white">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-lg sm:text-xl font-black text-white leading-tight truncate">
+            <div className="absolute inset-x-0 bottom-0 z-15 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-2 sm:p-3 pt-8 sm:pt-10 text-white">
+              <div className="flex items-center justify-between gap-1">
+                <h3 className="font-display text-sm sm:text-xl font-black text-white leading-tight truncate">
                   {companion.name}
                 </h3>
-                <span className="rounded-md border border-white/40 bg-white/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-white shrink-0">
+                <span className="rounded border border-white/40 bg-white/15 px-1 py-0.2 text-[9px] sm:text-[10px] font-black uppercase text-white shrink-0">
                   {genderMeta.label}
                 </span>
               </div>
-              <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-white/90">
-                <MapPin className="h-3.5 w-3.5 text-white/80 shrink-0" />
+              <div className="mt-0.5 flex items-center gap-1 text-[10px] sm:text-xs font-bold text-white/90">
+                <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-white/80 shrink-0" />
                 <span className="truncate">
                   {companion.area || companion.city}, {companion.age}
                 </span>
@@ -213,83 +213,80 @@ export function CompanionCard({
           type="button"
           onClick={handleBookmarkToggle}
           disabled={pendingBookmark}
-          className={`absolute top-5 right-5 z-20 flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink shadow-brutal-xs hover:scale-105 transition-transform cursor-pointer disabled:opacity-60 ${
+          className={`absolute top-3.5 right-3.5 sm:top-5 sm:right-5 z-20 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border-2 border-ink shadow-brutal-xs hover:scale-105 transition-transform cursor-pointer disabled:opacity-60 ${
             isBookmarked ? 'bg-sunny' : 'bg-white'
           }`}
           aria-label="Bookmark companion"
         >
-          <Bookmark className={`h-4 w-4 text-ink ${isBookmarked ? 'fill-ink' : ''}`} />
+          <Bookmark className={`h-3.5 w-3.5 sm:h-4 sm:w-4 text-ink ${isBookmarked ? 'fill-ink' : ''}`} />
         </button>
 
-        {/* Clean Bio (2 Lines) */}
-        <p className="mt-3 font-body text-xs text-ink-soft leading-relaxed line-clamp-2 min-h-[2.25rem]">
+        {/* Clean Bio (hidden on tiny 2-col mobile cards so profiles stay crisp) */}
+        <p className="hidden sm:line-clamp-2 mt-3 font-body text-xs text-ink-soft leading-relaxed min-h-[2.25rem]">
           {companion.about || companion.tagline}
         </p>
 
         {/* Languages Row */}
         {companion.languages && companion.languages.length > 0 && (
-          <div className="mt-2 flex items-center gap-1.5 text-xs font-bold text-ink-muted truncate">
+          <div className="hidden sm:flex mt-2 items-center gap-1.5 text-xs font-bold text-ink-muted truncate">
             <Languages className="h-3.5 w-3.5 text-ink-muted shrink-0" />
             <span className="truncate">{companion.languages.join(' · ')}</span>
           </div>
         )}
 
         {/* Registered Hobbies & Hourly Rate Row */}
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="mt-2 sm:mt-3 flex items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1 min-w-0">
-            {displayActivities.slice(0, 2).map((act) => (
+            {displayActivities.slice(0, 1).map((act) => (
               <span
                 key={act.key}
-                className="inline-flex items-center gap-1 rounded-lg border border-ink/20 bg-paper-deep px-2 py-0.5 text-[11px] font-bold text-ink"
+                className="inline-flex items-center gap-1 rounded-md sm:rounded-lg border border-ink/20 bg-paper-deep px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-ink"
               >
                 <ActivityIcon slug={act.slug} size="xs" />
-                <span className="truncate max-w-[90px]">{act.name}</span>
+                <span className="truncate max-w-[68px] sm:max-w-[90px]">{act.name}</span>
               </span>
             ))}
-            {displayActivities.length > 2 && (
-              <span className="rounded-lg border border-ink/20 bg-paper px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">
-                +{displayActivities.length - 2}
-              </span>
-            )}
           </div>
 
           <div className="text-right shrink-0">
-            <span className="font-display text-sm sm:text-base font-black text-ink">
+            <span className="font-display text-xs sm:text-base font-black text-ink">
               {formatRupees(companion.hourlyRate)}
-              <span className="text-[11px] font-bold text-ink-muted"> / hour</span>
+              <span className="text-[10px] sm:text-[11px] font-bold text-ink-muted">/hr</span>
             </span>
           </div>
         </div>
       </div>
 
       {/* Action Footer: + Compare & View Profile */}
-      <div className="mt-4 pt-2.5 border-t border-ink/10 flex items-center gap-2">
+      <div className="mt-2.5 sm:mt-4 pt-2 sm:pt-2.5 border-t border-ink/10 flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={handleCompare}
           disabled={pendingCompare}
-          className={`inline-flex items-center justify-center gap-1 rounded-xl border-2 border-ink px-3 py-2 font-display text-xs font-black shadow-brutal-xs transition-all cursor-pointer disabled:opacity-60 ${
+          title={isCompared ? 'Remove from Compare' : 'Compare'}
+          className={`inline-flex items-center justify-center gap-1 rounded-xl border-2 border-ink px-2 sm:px-3 py-1.5 sm:py-2 font-display text-[11px] sm:text-xs font-black shadow-brutal-xs transition-all cursor-pointer disabled:opacity-60 ${
             isCompared ? 'bg-[#D4F7A5] text-ink' : 'bg-white text-ink hover:bg-paper'
           }`}
         >
           {isCompared ? (
             <>
               <Check className="h-3.5 w-3.5" />
-              <span>Added</span>
+              <span className="hidden sm:inline">Added</span>
             </>
           ) : (
             <>
               <Plus className="h-3.5 w-3.5" />
-              <span>Compare</span>
+              <span className="hidden sm:inline">Compare</span>
             </>
           )}
         </button>
 
         <Link
           href={`/companions/${companion.id}`}
-          className="flex-1 inline-flex items-center justify-center rounded-xl border-2 border-ink bg-ink text-white py-2 px-3 font-display text-xs font-black shadow-brutal-xs hover:bg-black transition-all text-center"
+          className="flex-1 inline-flex items-center justify-center rounded-xl border-2 border-ink bg-ink text-white py-1.5 sm:py-2 px-2 sm:px-3 font-display text-[11px] sm:text-xs font-black shadow-brutal-xs hover:bg-black transition-all text-center"
         >
-          <span>View profile</span>
+          <span>View</span>
+          <span className="hidden sm:inline">&nbsp;profile</span>
         </Link>
       </div>
     </div>

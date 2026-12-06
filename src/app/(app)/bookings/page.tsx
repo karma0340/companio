@@ -209,8 +209,9 @@ export default function MemberBookingsPage() {
           {activeTab === 'active' && (
             <div className="space-y-6">
               {isLoading ? (
-                <div className="rounded-2xl border-brutal bg-white p-12 text-center font-display text-sm font-bold text-ink">
-                  Loading your bookings...
+                <div className="rounded-2xl border-brutal bg-white p-12 min-h-[60dvh] flex flex-col items-center justify-center gap-3 text-center font-display text-sm font-bold text-ink">
+                  <Loader2 className="h-6 w-6 animate-spin text-ink" />
+                  <span>Loading your bookings...</span>
                 </div>
               ) : activeBookings.length === 0 ? (
                 <div className="rounded-2xl border-brutal bg-white p-12 text-center space-y-3">

@@ -33,6 +33,7 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { triggerCelebration } from '@/components/ui/celebration';
 import { processAvatarUploadFile } from '@/lib/image-upload';
+import { PageShellLoader } from '@/components/ui/page-shell-loader';
 import { HostAvatar } from '@/components/ui/host-avatar';
 import { getGenderMeta, getHostInitial, isCustomHostPhoto } from '@/lib/avatar';
 import { HOST_REGISTRATION_FEE } from '@/lib/data';
@@ -325,6 +326,9 @@ export default function CompanionDashboardPage() {
           ? 'Booking accepted! Chat & Session Room are now open.'
           : 'Booking declined. Member escrow has been marked for refund.'
       );
+      if (action === 'accept') {
+        triggerCelebration('Meetup Accepted! Session Room Open', 'meetup');
+      }
       await loadDashboard();
     } catch {
       toast.error('Network error while updating booking.');
@@ -409,7 +413,7 @@ export default function CompanionDashboardPage() {
         return;
       }
       toast.success(data.message || 'UPI cashout initiated.');
-      triggerCelebration(`INR ${amountNum} UPI Cashout Initiated!`);
+      triggerCelebration(`INR ${amountNum} UPI Cashout Initiated!`, 'payment');
       setWalletBalance(data.newWalletBalance ?? Math.max(0, walletBalance - amountNum));
       setPayoutAmount('');
       setShowPayoutModal(false);
@@ -594,13 +598,7 @@ export default function CompanionDashboardPage() {
     return (
       <div className="min-h-screen flex flex-col bg-cream">
         <Navbar />
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="rounded-3xl border-brutal bg-white p-8 shadow-brutal text-center max-w-sm w-full">
-            <Loader2 className="h-8 w-8 animate-spin text-ink mx-auto" />
-            <p className="mt-4 font-display font-black text-ink">Loading Host Studio...</p>
-          </div>
-        </main>
-        <Footer />
+        <PageShellLoader variant="dashboard" label="Loading Host Studio..." />
       </div>
     );
   }

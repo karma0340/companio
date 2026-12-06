@@ -8,6 +8,7 @@ import { ACTIVITIES } from '@/lib/data/activities';
 import { formatRupees } from '@/lib/utils';
 import { HostAvatar } from '@/components/ui/host-avatar';
 import { getGenderMeta } from '@/lib/avatar';
+import { AnimeModal } from '@/components/motion/anime-overlay';
 
 interface CompareModalProps {
   isOpen: boolean;
@@ -24,16 +25,14 @@ export function CompareModal({
   onRemove,
   onClear,
 }: CompareModalProps) {
-  if (!isOpen || companions.length === 0) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-ink/70 backdrop-blur-sm animate-in fade-in duration-150"
-      onClick={onClose}
+    <AnimeModal
+      isOpen={isOpen && companions.length > 0}
+      onClose={onClose}
+      maxWidthClass="max-w-5xl"
     >
       <div
-        className="relative w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-3xl border-3 border-ink bg-paper p-5 sm:p-8 shadow-brutal-lg text-ink space-y-6"
-        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-h-[90vh] overflow-y-auto rounded-3xl border-3 border-ink bg-paper p-5 sm:p-8 shadow-brutal-lg text-ink space-y-6"
       >
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-2 border-ink pb-4">
@@ -209,6 +208,6 @@ export function CompareModal({
           <span>Every companion meetup is 100% platonic, public-venue only, and protected in escrow.</span>
         </div>
       </div>
-    </div>
+    </AnimeModal>
   );
 }

@@ -171,10 +171,10 @@ export default function PassReceiptPage() {
                 Issued By
               </span>
               <div className="font-display text-sm font-black text-ink">
-                Meetzy Club
+                Meetzy.club
               </div>
               <div className="text-ink-soft">Verified Platonic Social Platform</div>
-              <div className="text-ink-soft">Instagram: @meetzy.club &middot; India</div>
+              <div className="text-ink-soft">Surat, Gujarat, India &middot; @meetzy.club</div>
             </div>
           </div>
 
@@ -197,10 +197,10 @@ export default function PassReceiptPage() {
                       Member Access Pass valid{' '}
                       {passData.validUntil
                         ? `until ${new Date(passData.validUntil).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}`
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}`
                         : 'for lifetime access'}
                       .
                     </div>
@@ -230,7 +230,7 @@ export default function PassReceiptPage() {
             <div className="font-bold text-ink">Important Note:</div>
             <p>
               Each meetup booking is paid separately at the host&apos;s hourly rate and held safely in
-              Meetzy Club Escrow until confirmed by the member&apos;s 4-digit in-person start PIN.
+              Meetzy.club Escrow until confirmed by the member&apos;s 4-digit in-person start PIN.
             </p>
           </div>
 

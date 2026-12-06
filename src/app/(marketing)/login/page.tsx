@@ -14,6 +14,7 @@ import { useAuth } from '@/context/auth-context';
 import { validateIndianMobileNumber } from '@/lib/phone';
 import { useWebOtp } from '@/hooks/use-web-otp';
 import { triggerCelebration } from '@/components/ui/celebration';
+import { PageShellLoader } from '@/components/ui/page-shell-loader';
 
 interface ProfileCheckResult {
   exists: boolean;
@@ -31,7 +32,7 @@ interface ProfileCheckResult {
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get('next') || searchParams.get('redirect') || '/dashboard';
+  const nextUrl = searchParams.get('next') || searchParams.get('redirect') || '/explore';
   const urlIntent = searchParams.get('intent') === 'host' ? 'host' : 'member';
   const toast = useToast();
   const { isAuthenticated, user, memberProfile, hostProfile, refreshSession, logout } = useAuth();
@@ -157,7 +158,7 @@ function LoginContent() {
       if (!activeMember?.onboardingCompleted) {
         router.push('/onboarding/member');
       } else {
-        router.push(nextUrl && nextUrl !== '/login' ? nextUrl : '/dashboard');
+        router.push(nextUrl && nextUrl !== '/login' ? nextUrl : '/explore');
       }
     }
   };
@@ -241,7 +242,7 @@ function LoginContent() {
       }
 
       await refreshSession();
-      triggerCelebration('Signed In! Wallet & Profile Ready');
+      triggerCelebration('Signed In! Wallet & Profile Ready', 'register');
       toast.success('Welcome back to Meetzy Club! Redirecting...', 'Verified');
       // Directly and automatically redirect into app without manual clicks
       routePostAuth(data.hostProfile, data.memberProfile);
@@ -818,8 +819,9 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-paper flex items-center justify-center font-display font-black text-ink">
-          Loading Meetzy Club authentication...
+        <div className="min-h-screen flex flex-col bg-paper">
+          <Navbar />
+          <PageShellLoader label="Loading Meetzy.club authentication..." />
         </div>
       }
     >

@@ -6,6 +6,7 @@ import { useAuth } from '@/context/auth-context';
 import { openRazorpayCheckout } from '@/lib/payments/razorpay';
 import { useToast } from '@/components/ui/toast';
 import { triggerCelebration } from '@/components/ui/celebration';
+import { AnimeModal } from '@/components/motion/anime-overlay';
 
 interface CoinTopupModalProps {
   isOpen: boolean;
@@ -32,8 +33,6 @@ export function CoinTopupModal({
   const [selectedAmount, setSelectedAmount] = useState<number>(initialAmount);
   const [customAmount, setCustomAmount] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState(false);
-
-  if (!isOpen) return null;
 
   const currentCoins = user?.coinBalance ?? 0;
   const effectiveAmount = customAmount ? Number(customAmount) : selectedAmount;
@@ -99,7 +98,7 @@ export function CoinTopupModal({
             if (verifyRes.ok && verifyData.success) {
               const totalAdded = verifyData.bonus?.totalCoins || effectiveAmount;
               success(`Successfully recharged ${totalAdded} coins!`, 'Wallet Credited');
-              triggerCelebration(`+${totalAdded} Coins Added!`);
+              triggerCelebration(`+${totalAdded} Coins Added!`, 'payment');
               await refreshSession();
               onSuccess?.();
               onClose();
@@ -125,10 +124,9 @@ export function CoinTopupModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-ink/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <AnimeModal isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-md">
       <div
-        className="relative w-full max-w-md rounded-3xl border-3 border-ink bg-white p-5 sm:p-7 shadow-brutal-lg text-ink"
-        onClick={(e) => e.stopPropagation()}
+        className="relative w-full rounded-3xl border-3 border-ink bg-white p-5 sm:p-7 shadow-brutal-lg text-ink"
       >
         {/* Close Button */}
         <button
@@ -258,6 +256,6 @@ export function CoinTopupModal({
           </div>
         </div>
       </div>
-    </div>
+    </AnimeModal>
   );
 }

@@ -55,8 +55,8 @@ export function normalizeCityDescriptor(
     }
   }
 
-  const slug = slugifyCity(clean) || "chandigarh";
-  const name = clean.includes("-") ? titleCaseCity(clean.replace(/-/g, " ")) : titleCaseCity(clean) || "Chandigarh";
+  const slug = slugifyCity(clean);
+  const name = clean.includes("-") ? titleCaseCity(clean.replace(/-/g, " ")) : titleCaseCity(clean);
   return {
     slug,
     name,
@@ -69,6 +69,9 @@ export async function resolveOrCreateCityInDb(
   stateHint?: string
 ): Promise<{ id: string; slug: string; name: string; state: string; isActive: boolean }> {
   const normalized = normalizeCityDescriptor(cityInput, stateHint);
+  if (!normalized.slug || !normalized.name) {
+    throw new Error("City name is required.");
+  }
 
   const existing = await prisma.city.findFirst({
     where: {

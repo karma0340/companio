@@ -89,6 +89,7 @@ export function Footer() {
                 { slug: 'delhi', name: 'Delhi NCR' },
                 { slug: 'bengaluru', name: 'Bengaluru' },
                 { slug: 'chandigarh', name: 'Chandigarh' },
+                { slug: 'surat', name: 'Surat' },
                 { slug: 'pune', name: 'Pune' },
                 { slug: 'hyderabad', name: 'Hyderabad' },
               ].map((c) => (
@@ -174,14 +175,14 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Bottom Bar: Copyright & Made in India */}
+        {/* Bottom Bar: Copyright & Operated from Surat */}
         <div className="mt-12 pt-8 border-t-brutal flex flex-col sm:flex-row items-center justify-between gap-4 font-display text-xs font-bold text-ink-soft">
           <div className="flex items-center gap-1.5">
-            <span>© 2026 Meetzy Club. Strictly platonic companionship.</span>
+            <span>© 2026 Meetzy.club. All rights reserved. Strictly platonic companionship.</span>
           </div>
 
           <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border-brutal-sm shadow-brutal-sm text-ink">
-            <span>Crafted with care in India</span>
+            <span>Operated by Meetzy.club · Surat, Gujarat, India</span>
           </div>
         </div>
       </div>

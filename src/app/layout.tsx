@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { AuthProvider } from "@/context/auth-context";
 import { ToastProvider } from "@/components/ui/toast";
 import { ScrollManager } from "@/components/layout/scroll-manager";
+import { MotionProvider } from "@/components/motion/motion-provider";
 import { getInitialAuthSnapshot } from "@/lib/server-auth";
 import { SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/seo";
 import "./globals.css";
@@ -51,10 +52,10 @@ const dmSans = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  applicationName: "Meetzy Club",
+  applicationName: "Meetzy.club",
   title: {
-    default: "Meetzy Club — Find a Buddy, Not a Date | Verified Local Companions in India",
-    template: "%s | Meetzy Club",
+    default: "Meetzy.club — Find a Buddy, Not a Date | Verified Local Companions in India",
+    template: "%s | Meetzy.club",
   },
   description:
     "Looking for a gym partner, movie buddy, coffee companion, or city guide? Connect with mobile OTP-verified local hosts across India. 100% platonic, escrow-safe, public venues only.",
@@ -66,11 +67,11 @@ export const metadata: Metadata = {
     "coffee companion Bengaluru",
     "city walk buddy Mumbai",
     "event plus one India",
-    "Meetzy Club",
+    "Meetzy.club",
   ],
-  authors: [{ name: "Meetzy Club" }],
-  creator: "Meetzy Club",
-  publisher: "Meetzy Club",
+  authors: [{ name: "Meetzy.club" }],
+  creator: "Meetzy.club",
+  publisher: "Meetzy.club",
   manifest: "/manifest.json",
   alternates: {
     canonical: "/",
@@ -79,8 +80,8 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     url: "/",
-    siteName: "Meetzy Club",
-    title: "Meetzy Club — Find a Buddy, Not a Date | Verified Local Companions",
+    siteName: "Meetzy.club",
+    title: "Meetzy.club — Find a Buddy, Not a Date | Verified Local Companions",
     description:
       "Book mobile OTP-verified local companions for coffee chats, movies, gym spotting, and city walks across India. 100% platonic, public places only, escrow protected.",
     images: [
@@ -128,10 +129,17 @@ const ORGANIZATION_JSON_LD = {
   "@graph": [
     {
       "@type": "Organization",
-      name: "Meetzy Club",
+      name: "Meetzy.club",
+      legalName: "Meetzy.club",
       url: SITE_URL,
       logo: `${SITE_URL}/icon.png`,
       sameAs: ["https://www.instagram.com/meetzy.club/"],
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Surat",
+        addressRegion: "Gujarat",
+        addressCountry: "IN",
+      },
       description:
         "India's verified platonic companionship directory for gym partners, movie buddies, coffee chats, and public social meetups.",
       contactPoint: {
@@ -176,13 +184,15 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
         />
         <AuthProvider initialAuth={initialAuth}>
-          <ToastProvider>
-            <RouteProgressLoader />
-            <ScrollManager />
-            <CelebrationOverlay />
-            {children}
-            <CompareTray />
-          </ToastProvider>
+          <MotionProvider>
+            <ToastProvider>
+              <RouteProgressLoader />
+              <ScrollManager />
+              <CelebrationOverlay />
+              {children}
+              <CompareTray />
+            </ToastProvider>
+          </MotionProvider>
         </AuthProvider>
       </body>
     </html>

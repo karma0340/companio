@@ -96,7 +96,7 @@ function mapPrismaBooking(dbRecord: any): BookingRecord {
     companionAvatar: dbRecord.companion?.avatarUrl || defaultAvatar,
     companionUpiId: dbRecord.companion?.upiId || null,
     cityId: dbRecord.cityId,
-    cityName: dbRecord.city?.name || "Chandigarh",
+    cityName: dbRecord.city?.name || "",
     activityId: dbRecord.activityId,
     activityTitle: dbRecord.activity?.title || "Meetup",
     scheduledDate: dbRecord.scheduledDate
@@ -122,10 +122,10 @@ function mapPrismaBooking(dbRecord: any): BookingRecord {
     hostReviewedAt: dbRecord.hostReviewedAt ? dbRecord.hostReviewedAt.toISOString() : null,
     memberReview: dbRecord.review
       ? {
-          score: dbRecord.review.score,
-          comment: dbRecord.review.comment ?? null,
-          createdAt: dbRecord.review.createdAt.toISOString(),
-        }
+        score: dbRecord.review.score,
+        comment: dbRecord.review.comment ?? null,
+        createdAt: dbRecord.review.createdAt.toISOString(),
+      }
       : null,
     createdAt: dbRecord.createdAt.toISOString(),
     updatedAt: dbRecord.updatedAt.toISOString(),
@@ -281,7 +281,7 @@ export async function refundEscrowPaymentIfNeeded(params: {
             netAmount: refundAmount,
           },
         })
-        .catch(() => {});
+        .catch(() => { });
       return {
         refunded: true,
         refundAmount,

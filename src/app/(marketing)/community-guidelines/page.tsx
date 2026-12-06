@@ -15,9 +15,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
 export const metadata: Metadata = {
-  title: "100% Platonic Code of Conduct & Guidelines",
+  title: "100% Platonic Code of Conduct & Guidelines | Meetzy.club",
   description:
-    "Our zero-tolerance policy against romance, solicitation, and harassment. Learn our clear boundaries for safe, respectful, public companionship.",
+    "Official Meetzy.club zero-tolerance policy against romance, solicitation, and harassment. Learn our clear boundaries for safe, respectful, public companionship.",
 };
 
 export default function CommunityGuidelinesPage() {
@@ -38,7 +38,7 @@ export default function CommunityGuidelinesPage() {
             </h1>
 
             <p className="font-body text-base sm:text-lg text-ink-soft leading-relaxed">
-              Meetzy Club is built on mutual respect, clear boundaries, and platonic camaraderie. Every member and host must adhere strictly to these rules.
+              Meetzy.club is built on mutual respect, clear boundaries, and platonic camaraderie. Every member and host must adhere strictly to these rules.
             </p>
           </div>
 
@@ -54,7 +54,7 @@ export default function CommunityGuidelinesPage() {
             </h2>
 
             <p className="font-body text-sm sm:text-base text-ink leading-relaxed">
-              Meetzy Club is not a dating service, hookup platform, or escort agency. Any user who makes romantic advances, sexual propositions, requests for intimate favors, or asks for physical affection will be <strong>permanently banned immediately</strong> without refund, and reported to law enforcement where applicable.
+              Meetzy.club is not a dating service, hookup platform, or escort agency. Any user who makes romantic advances, sexual propositions, requests for intimate favors, or asks for physical affection will be <strong>permanently banned immediately</strong> without refund, and reported to law enforcement where applicable.
             </p>
           </div>
 

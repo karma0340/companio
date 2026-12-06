@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { AlertCircle, CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ANIME_POP_SPRING, CLOSURE_TRANSITION } from '@/lib/motion';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -110,53 +112,59 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         aria-live="polite"
         className="fixed top-5 right-5 z-[9999] flex flex-col gap-3 w-full max-w-sm pointer-events-none px-4 sm:px-0"
       >
-        {toasts.map((t) => {
-          let bgClass = 'bg-white';
-          let borderClass = 'border-ink';
-          let icon = <Info className="h-5 w-5 text-ink shrink-0" />;
+        <AnimatePresence mode="popLayout">
+          {toasts.map((t) => {
+            let bgClass = 'bg-white';
+            let borderClass = 'border-ink';
+            let icon = <Info className="h-5 w-5 text-ink shrink-0" />;
 
-          if (t.type === 'error') {
-            bgClass = 'bg-[#FFF2F0]';
-            borderClass = 'border-ink';
-            icon = <AlertCircle className="h-5 w-5 text-red-600 shrink-0" />;
-          } else if (t.type === 'success') {
-            bgClass = 'bg-[#F0FDF4]';
-            borderClass = 'border-ink';
-            icon = <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />;
-          } else if (t.type === 'warning') {
-            bgClass = 'bg-[#FEFCE8]';
-            borderClass = 'border-ink';
-            icon = <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />;
-          }
+            if (t.type === 'error') {
+              bgClass = 'bg-[#FFF2F0]';
+              borderClass = 'border-ink';
+              icon = <AlertCircle className="h-5 w-5 text-red-600 shrink-0" />;
+            } else if (t.type === 'success') {
+              bgClass = 'bg-[#F0FDF4]';
+              borderClass = 'border-ink';
+              icon = <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />;
+            } else if (t.type === 'warning') {
+              bgClass = 'bg-[#FEFCE8]';
+              borderClass = 'border-ink';
+              icon = <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />;
+            }
 
-          return (
-            <div
-              key={t.id}
-              className={`pointer-events-auto rounded-2xl border-brutal p-4 shadow-brutal-lg transition-all transform animate-in slide-in-from-top-3 fade-in duration-200 ${bgClass} ${borderClass}`}
-            >
-              <div className="flex items-start gap-3">
-                <div className="mt-0.5">{icon}</div>
-                <div className="flex-1 space-y-1">
-                  {t.title && (
-                    <h4 className="font-display text-sm font-black text-ink leading-tight">
-                      {t.title}
-                    </h4>
-                  )}
-                  <p className="font-body text-xs font-semibold text-ink-soft leading-snug">
-                    {t.message}
-                  </p>
+            return (
+              <motion.div
+                layout
+                key={t.id}
+                initial={{ opacity: 0, y: -18, scale: 0.92 }}
+                animate={{ opacity: 1, y: 0, scale: 1, transition: ANIME_POP_SPRING }}
+                exit={{ opacity: 0, y: -12, scale: 0.92, transition: CLOSURE_TRANSITION }}
+                className={`pointer-events-auto rounded-2xl border-brutal p-4 shadow-brutal-lg ${bgClass} ${borderClass}`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5">{icon}</div>
+                  <div className="flex-1 space-y-1">
+                    {t.title && (
+                      <h4 className="font-display text-sm font-black text-ink leading-tight">
+                        {t.title}
+                      </h4>
+                    )}
+                    <p className="font-body text-xs font-semibold text-ink-soft leading-snug">
+                      {t.message}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => removeToast(t.id)}
+                    className="rounded-lg p-1 text-ink-muted hover:text-ink hover:bg-black/5 transition-colors cursor-pointer"
+                    aria-label="Dismiss toast"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                <button
-                  onClick={() => removeToast(t.id)}
-                  className="rounded-lg p-1 text-ink-muted hover:text-ink hover:bg-black/5 transition-colors"
-                  aria-label="Dismiss toast"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          );
-        })}
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

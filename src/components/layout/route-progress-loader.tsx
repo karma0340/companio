@@ -39,6 +39,9 @@ export function RouteProgressLoader() {
         if (dest.pathname === window.location.pathname && dest.search === window.location.search) {
           return;
         }
+        if (dest.pathname !== window.location.pathname && !dest.hash) {
+          window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+        }
         setLoading(true);
       } catch {
         // Ignore malformed URLs
@@ -57,7 +60,10 @@ export function RouteProgressLoader() {
         aria-hidden="true"
         className="fixed inset-x-0 top-0 z-[100] h-1.5 overflow-hidden bg-[#FFF8EE]/90 border-b border-[#141414]"
       >
-        <div className="h-full w-2/3 animate-pulse bg-gradient-to-r from-[#FFD23F] via-[#C6F432] to-[#141414]" />
+        <div
+          className="h-full w-full origin-left animate-pulse bg-gradient-to-r from-[#FFD23F] via-[#C6F432] to-[#141414]"
+          style={{ transform: "scaleX(0.78)" }}
+        />
       </div>
       <div
         role="status"

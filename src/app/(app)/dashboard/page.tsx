@@ -33,6 +33,7 @@ import {
   ShieldAlert,
   Loader2,
   Lock,
+  Navigation,
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
@@ -47,6 +48,9 @@ import { HostAvatar } from '@/components/ui/host-avatar';
 import { CoinTopupModal } from '@/components/chat/coin-topup-modal';
 import { fetchLiveBookings, BookingDisplayItem } from '@/app/actions/getBookings';
 import { HOST_REGISTRATION_FEE } from '@/lib/data';
+import { OpenLocationInput } from '@/components/ui/open-location-input';
+import { detectCurrentLocation } from '@/lib/location-client';
+import { PageShellLoader } from '@/components/ui/page-shell-loader';
 
 type DashboardTab =
   | 'overview'
@@ -88,7 +92,7 @@ function DashboardContent() {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
-  const [editCity, setEditCity] = useState('chandigarh');
+  const [editCity, setEditCity] = useState('');
   const [editArea, setEditArea] = useState('');
   const [editBio, setEditBio] = useState('');
   const [editEmergencyContact, setEditEmergencyContact] = useState('');
@@ -120,7 +124,7 @@ function DashboardContent() {
     if (user || memberProfile) {
       setEditName(memberProfile?.fullName || user?.name || '');
       setEditPhone((user?.phone || memberProfile?.phone || '').replace(/\D/g, '').slice(-10));
-      setEditCity(memberProfile?.city || user?.city || 'chandigarh');
+      setEditCity(memberProfile?.city || user?.city || '');
       setEditArea(memberProfile?.area || user?.area || '');
       setEditBio(memberProfile?.bio || user?.bio || '');
       setEditEmergencyContact(memberProfile?.emergencyContact || user?.emergencyContact || '');
@@ -341,10 +345,10 @@ function DashboardContent() {
                       Unlocks after 2 days &amp; Razorpay release
                       {hostWalletSummary.nextUnlockAt
                         ? ` (${new Date(hostWalletSummary.nextUnlockAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            timeZone: 'Asia/Kolkata',
-                          })})`
+                          day: 'numeric',
+                          month: 'short',
+                          timeZone: 'Asia/Kolkata',
+                        })})`
                         : ''}
                     </span>
                   )}
@@ -409,19 +413,17 @@ function DashboardContent() {
                 key={t.id}
                 type="button"
                 onClick={() => handleTabChange(t.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 font-display text-xs font-black transition cursor-pointer whitespace-nowrap ${
-                  isSelected
-                    ? 'border-ink bg-ink text-white shadow-brutal-xs'
-                    : 'border-transparent hover:border-ink/20 bg-white text-ink-soft hover:text-ink'
-                }`}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 font-display text-xs font-black transition cursor-pointer whitespace-nowrap ${isSelected
+                  ? 'border-ink bg-ink text-white shadow-brutal-xs'
+                  : 'border-transparent hover:border-ink/20 bg-white text-ink-soft hover:text-ink'
+                  }`}
               >
                 <TabIcon className="h-3.5 w-3.5" />
                 <span>{t.label}</span>
                 {t.badge && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                      isSelected ? 'bg-lime text-ink' : 'bg-paper-deep text-ink-muted'
-                    }`}
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${isSelected ? 'bg-lime text-ink' : 'bg-paper-deep text-ink-muted'
+                      }`}
                   >
                     {t.badge}
                   </span>
@@ -781,9 +783,8 @@ function DashboardContent() {
                 {notifications.map((item) => (
                   <div key={item.id} className="py-3 flex items-start gap-3">
                     <div
-                      className={`h-2 w-2 rounded-full mt-1 shrink-0 ${
-                        item.isUnread ? 'bg-emerald-500' : 'bg-ink/25'
-                      }`}
+                      className={`h-2 w-2 rounded-full mt-1 shrink-0 ${item.isUnread ? 'bg-emerald-500' : 'bg-ink/25'
+                        }`}
                     />
                     <div className="space-y-0.5">
                       <div className="font-display font-black text-ink">{item.title}</div>
@@ -868,37 +869,53 @@ function DashboardContent() {
                         value={editPhone}
                         onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                         placeholder="10-digit mobile number"
-                        className={`w-full rounded-xl border-2 border-ink px-3 py-2 font-mono text-sm font-bold text-ink focus:outline-none ${
-                          cleanPhone.length === 10 ? 'bg-paper-deep/50 cursor-not-allowed' : 'bg-paper focus:bg-white'
-                        }`}
+                        className={`w-full rounded-xl border-2 border-ink px-3 py-2 font-mono text-sm font-bold text-ink focus:outline-none ${cleanPhone.length === 10 ? 'bg-paper-deep/50 cursor-not-allowed' : 'bg-paper focus:bg-white'
+                          }`}
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs font-black uppercase text-ink">City</label>
-                      <select
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-black uppercase text-ink">City</label>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const d = await detectCurrentLocation({ promptGps: true });
+                            if (d?.success && (d.cityName || d.city)) {
+                              setEditCity(d.cityName || d.city);
+                              if (d.area) setEditArea(d.area);
+                              toast.success(`City set to ${d.cityName || d.city}`, 'Location Detected');
+                            } else {
+                              toast.error('Could not detect city automatically. Type to search.', 'Location Check');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-ink bg-[#D4F7A5] px-2 py-0.5 text-[10px] font-black uppercase text-ink cursor-pointer"
+                        >
+                          <Navigation className="h-2.5 w-2.5" />
+                          <span>Auto-Detect</span>
+                        </button>
+                      </div>
+                      <OpenLocationInput
+                        mode="city"
                         value={editCity}
-                        onChange={(e) => setEditCity(e.target.value)}
-                        className="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-xs font-bold text-ink focus:outline-none"
-                      >
-                        {CITIES.map((c) => (
-                          <option key={c.slug} value={c.slug}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => setEditCity(val)}
+                        onSelectSuggestion={(item) => setEditCity(item.cityName || item.value)}
+                        placeholder="Search any city in India"
+                        inputClassName="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-xs font-bold text-ink focus:outline-none focus:bg-white"
+                      />
                     </div>
 
                     <div className="space-y-1">
                       <label className="text-xs font-black uppercase text-ink">Area / Locality</label>
-                      <input
-                        type="text"
+                      <OpenLocationInput
+                        mode="place"
+                        cityContext={editCity}
                         value={editArea}
-                        onChange={(e) => setEditArea(e.target.value)}
-                        placeholder="e.g. Sector 17, Indiranagar"
-                        className="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-xs font-bold text-ink focus:outline-none focus:bg-white"
+                        onChange={(val) => setEditArea(val)}
+                        placeholder="Search area or neighbourhood..."
+                        inputClassName="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-xs font-bold text-ink focus:outline-none focus:bg-white"
                       />
                     </div>
                   </div>
@@ -984,13 +1001,13 @@ function DashboardContent() {
                   <div className="text-[10px] text-ink-soft">
                     {passData?.validUntil
                       ? `Active until ${new Date(passData.validUntil).toLocaleDateString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}`
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}`
                       : passData
-                      ? 'Lifetime Access'
-                      : 'Browse & Compare Open Profiles Free'}
+                        ? 'Lifetime Access'
+                        : 'Browse & Compare Open Profiles Free'}
                   </div>
                 </div>
 
@@ -1209,8 +1226,9 @@ export default function MemberDashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-paper flex items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-ink" />
+        <div className="min-h-screen flex flex-col bg-paper">
+          <Navbar />
+          <PageShellLoader variant="dashboard" label="Loading your dashboard..." />
         </div>
       }
     >

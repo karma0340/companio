@@ -32,6 +32,7 @@ import { useAuth } from '@/context/auth-context';
 import { CITIES } from '@/lib/data/cities';
 import { AvatarVector, GenderType } from '@/components/ui/avatar-vector';
 import { validateIndianMobileNumber } from '@/lib/phone';
+import { PageShellLoader } from '@/components/ui/page-shell-loader';
 
 interface ProfileFormValues {
   fullName: string;
@@ -220,10 +221,7 @@ export default function ProfilePage() {
     return (
       <div className="min-h-screen flex flex-col bg-paper">
         <Navbar />
-        <main className="flex-1 flex items-center justify-center py-20 font-display font-black text-ink">
-          Loading your profile...
-        </main>
-        <Footer />
+        <PageShellLoader variant="profile" label="Loading your profile..." />
       </div>
     );
   }

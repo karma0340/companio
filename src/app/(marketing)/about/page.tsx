@@ -7,9 +7,9 @@ import { Footer } from "@/components/layout/footer";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
-  title: "About Meetzy Club — India's Verified Platonic Companion Platform",
+  title: "About Meetzy.club — India's Verified Platonic Companion Platform",
   description:
-    "Learn how Meetzy Club builds safe, mobile OTP-verified, strictly platonic social meetups in public venues across India with escrow and 4-digit Start PIN protection.",
+    "Learn how Meetzy.club (Surat, Gujarat) builds safe, mobile OTP-verified, strictly platonic social meetups in public venues across India with escrow and 4-digit Start PIN protection.",
   path: "/about",
 });
 
@@ -84,9 +84,9 @@ export default function AboutPage() {
 
             <div className="pt-6 border-t-2 border-ink flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-black uppercase text-ink">Brand &amp; Community</p>
+                <p className="text-xs font-black uppercase text-ink">Brand, Ownership &amp; Community</p>
                 <p className="text-xs font-bold text-ink/60">
-                  Meetzy Club &middot;{' '}
+                  Meetzy.club &middot;{' '}
                   <a
                     href="https://www.instagram.com/meetzy.club/"
                     target="_blank"
@@ -95,7 +95,7 @@ export default function AboutPage() {
                   >
                     @meetzy.club
                   </a>{' '}
-                  &middot; India
+                  &middot; Surat, Gujarat, India
                 </p>
               </div>
               <Link
@@ -106,6 +106,10 @@ export default function AboutPage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
+
+          <p className="text-[11px] font-medium text-ink/55 pt-2">
+            Interactive character animations powered by Rive Community assets (CC BY 4.0) by AnggaMotion, atakano.design, and piesurface.
+          </p>
           </div>
         </div>
       </main>

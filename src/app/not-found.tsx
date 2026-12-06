@@ -8,18 +8,18 @@ export default function NotFoundPage() {
     <div className="min-h-screen flex flex-col bg-paper text-ink">
       <Navbar />
 
-      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:py-16">
-        <div className="w-full max-w-3xl rounded-3xl border-3 border-ink bg-white p-6 sm:p-10 shadow-brutal-lg text-center space-y-6">
+      <main className="flex-1 min-h-[calc(100dvh-64px)] flex items-center justify-center px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        <div className="w-full max-w-3xl text-center space-y-5 sm:space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-sunny px-3.5 py-1 text-xs font-black uppercase tracking-wider shadow-brutal-xs">
             <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} />
             <span>Off The Map · Error 404</span>
           </div>
 
-          <div className="mx-auto max-w-md sm:max-w-lg py-1">
+          <div className="mx-auto max-w-xs sm:max-w-md md:max-w-lg py-1">
             <img
               src="/assets/404-cartoon.png"
               alt="Meetzy explorer lost off the map - 404 Page Not Found"
-              className="mx-auto w-full h-auto max-h-[300px] sm:max-h-[340px] object-contain animate-float-brutal select-none"
+              className="mx-auto w-full h-auto max-h-[34dvh] sm:max-h-[42dvh] md:max-h-[46dvh] object-contain animate-float-brutal select-none bg-transparent drop-shadow-xl"
             />
           </div>
 

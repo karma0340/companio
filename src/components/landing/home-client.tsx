@@ -28,6 +28,7 @@ import { Companion } from '@/lib/types';
 import { CompanionCardSkeleton } from '@/components/companion/companion-card-skeleton';
 import { KineticText } from '@/components/landing/kinetic-text';
 import { TiltCard } from '@/components/landing/tilt-card';
+import { AnimeTextReveal, PopBadge, SectionReveal } from '@/components/motion/anime-reveal';
 
 const ActivityCarousel = dynamic(
   () => import('@/components/landing/activity-carousel').then((m) => m.ActivityCarousel),
@@ -135,31 +136,43 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
               <div className="lg:col-span-7 space-y-5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-lime px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs -rotate-2">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>The Anti-Dating App</span>
-                  </div>
+                  <PopBadge delay={0} tiltDeg={-2}>
+                    <div className="inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-lime px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>The Anti-Dating App</span>
+                    </div>
+                  </PopBadge>
 
-                  <div className="inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-sunny px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs rotate-2">
-                    <ShieldCheck className="h-3.5 w-3.5 text-pink-700" />
-                    <span>100% Platonic Only</span>
-                  </div>
+                  <PopBadge delay={0.06} tiltDeg={2}>
+                    <div className="inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-sunny px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs">
+                      <ShieldCheck className="h-3.5 w-3.5 text-pink-700" />
+                      <span>100% Platonic Only</span>
+                    </div>
+                  </PopBadge>
 
-                  <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-paper-deep px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs">
-                    <StatusPulse size="xs" status="active" />
-                    <span>{CITIES.length} Cities Live</span>
-                  </span>
+                  <PopBadge delay={0.12}>
+                    <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border-brutal-sm bg-paper-deep px-3 py-1 font-display text-xs font-black uppercase text-ink shadow-brutal-xs">
+                      <StatusPulse size="xs" status="active" />
+                      <span>{CITIES.length} Cities Live</span>
+                    </span>
+                  </PopBadge>
                 </div>
 
                 <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-ink leading-[1.12]">
-                  Find a companion for <br />
+                  <AnimeTextReveal immediate delay={0.04} as="span">
+                    Find a companion for
+                  </AnimeTextReveal>
                   <KineticText /> <br />
-                  <span className="text-ink">not a date.</span>
+                  <AnimeTextReveal immediate delay={0.12} as="span" className="text-ink">
+                    not a date.
+                  </AnimeTextReveal>
                 </h1>
 
-                <p className="font-body text-base sm:text-lg text-ink-soft max-w-xl leading-relaxed">
-                  Never go alone again. Book verified companions for the gym, movies, cafe chats, or food walks. Safe, strictly public, and zero awkwardness.
-                </p>
+                <SectionReveal immediate delay={0.18} yOffset={12}>
+                  <p className="font-body text-base sm:text-lg text-ink-soft max-w-xl leading-relaxed">
+                    Never go alone again. Book verified companions for the gym, movies, cafe chats, or food walks. Safe, strictly public, and zero awkwardness.
+                  </p>
+                </SectionReveal>
 
                 <div className="rounded-2xl border-brutal bg-white p-3.5 sm:p-4 shadow-brutal-lg space-y-3 sm:space-y-0 sm:flex sm:items-center sm:gap-3 transition-transform hover:translate-y-[-1px]">
                   <div className="sm:w-1/3">
@@ -329,7 +342,7 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
 
         {/* SECTION 2: FREE TODAY LIVE CAROUSEL */}
         <section className="border-b-brutal bg-white py-14 sm:py-18">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <SectionReveal className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
               <div>
                 <div className="inline-flex items-center gap-2 rounded-md border-brutal-sm bg-lime px-2.5 py-1 text-xs font-black uppercase text-ink shadow-brutal-sm mb-2">
@@ -409,26 +422,26 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
                 </div>
               </div>
             )}
-          </div>
+          </SectionReveal>
         </section>
 
         {/* SECTION 3: ACTIVITIES CAROUSEL */}
         <section className="border-b-brutal bg-paper py-14 sm:py-18">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <SectionReveal className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
               <Badge variant="sunny" size="md">
                 {ACTIVITIES.length} Approved Activities
               </Badge>
-              <h2 className="font-display text-3xl sm:text-5xl font-black text-ink">
+              <AnimeTextReveal as="h2" className="font-display text-3xl sm:text-5xl font-black text-ink">
                 What are we doing today?
-              </h2>
+              </AnimeTextReveal>
               <p className="font-body text-sm sm:text-base text-ink-soft">
                 Everything is better with good company. Pick an activity and find a verified buddy ready to show up.
               </p>
             </div>
 
             <ActivityCarousel />
-          </div>
+          </SectionReveal>
         </section>
 
         {/* SECTION 4: HOW IT WORKS */}
@@ -438,15 +451,15 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
 
         {/* SECTION 5: TOP-RATED COMPANIONS */}
         <section className="border-b-brutal bg-paper py-14 sm:py-18">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <SectionReveal className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
               <div>
                 <Badge variant="pink" size="md" className="mb-2">
                   Community Favorites
                 </Badge>
-                <h2 className="font-display text-3xl sm:text-5xl font-black text-ink">
+                <AnimeTextReveal as="h2" className="font-display text-3xl sm:text-5xl font-black text-ink">
                   Top-rated this week
-                </h2>
+                </AnimeTextReveal>
                 <p className="font-body text-sm sm:text-base text-ink-soft mt-1">
                   OTP-verified, reviewed by verified members, and ready to hang out.
                 </p>
@@ -463,45 +476,45 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
               companions={liveCompanions}
               isLoading={false}
             />
-          </div>
+          </SectionReveal>
         </section>
 
         {/* SECTION 6: SAFETY BENTO */}
         <section className="border-b-brutal bg-white py-12 sm:py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <SectionReveal className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
               <Badge variant="lavender" size="md">
                 Safety by Architecture
               </Badge>
-              <h2 className="font-display text-3xl sm:text-5xl font-black text-ink">
+              <AnimeTextReveal as="h2" className="font-display text-3xl sm:text-5xl font-black text-ink">
                 Built so everyone feels safe showing up.
-              </h2>
+              </AnimeTextReveal>
               <p className="font-body text-sm sm:text-base text-ink-soft">
                 Safety is not an afterthought or marketing slogan. It is engineered into every line of code.
               </p>
             </div>
 
             <SafetyBento />
-          </div>
+          </SectionReveal>
         </section>
 
         {/* SECTION 7: HOST EARNINGS CALCULATOR */}
         <section className="border-b-brutal bg-white py-14 sm:py-18">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <SectionReveal className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <HostEarningsCalculator />
-          </div>
+          </SectionReveal>
         </section>
 
         {/* SECTION 8: FAQ */}
         <section className="py-14 sm:py-18 bg-paper">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-10">
+          <SectionReveal className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="text-center space-y-3">
               <Badge variant="paper" size="md">
                 Clarity First
               </Badge>
-              <h2 className="font-display text-3xl sm:text-5xl font-black text-ink">
+              <AnimeTextReveal as="h2" className="font-display text-3xl sm:text-5xl font-black text-ink">
                 Questions, answered
-              </h2>
+              </AnimeTextReveal>
               <p className="font-body text-sm sm:text-base text-ink-soft">
                 Everything you need to know about safety, escrow, and meetup rules.
               </p>
@@ -514,7 +527,7 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
                 Have more questions? Read our full FAQ directory →
               </Link>
             </div>
-          </div>
+          </SectionReveal>
         </section>
       </main>
 

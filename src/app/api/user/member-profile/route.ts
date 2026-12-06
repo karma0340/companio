@@ -51,7 +51,7 @@ export async function GET() {
         email: user.email || "",
         avatarUrl: user.companion?.avatarUrl || user.avatarUrl || "",
         gender: user.gender || null,
-        city: user.city || user.companion?.city?.slug || "chandigarh",
+        city: user.city || user.companion?.city?.slug || "",
         area: user.area || user.companion?.locality || "",
         bio: user.bio || user.companion?.bio || "",
         emergencyContact: user.emergencyContact || "",
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     const fullName = String(body?.fullName || "").trim();
     const rawPhone = body?.phone !== undefined ? String(body.phone || "").trim() : "";
     const gender = String(body?.gender || "").trim().toLowerCase();
-    const city = String(body?.city || "chandigarh").trim();
+    const city = String(body?.city || "").trim();
     const area = String(body?.area || "").trim();
     const bio = String(body?.bio || "").trim();
     const emergencyContact = String(body?.emergencyContact || "").trim().replace(/\D/g, "");
@@ -165,8 +165,8 @@ export async function POST(req: NextRequest) {
 
     // 3. Auto-resolve or create City in PostgreSQL & update User (+ sync Companion if host)
     const safeGender = (gender === "male" || gender === "female" || gender === "non-binary" || gender === "other") ? gender : undefined;
-    const cityRecord = await resolveOrCreateCityInDb(city || "chandigarh").catch(() => null);
-    const resolvedCitySlug = cityRecord?.slug || city || "chandigarh";
+    const cityRecord = city ? await resolveOrCreateCityInDb(city).catch(() => null) : null;
+    const resolvedCitySlug = cityRecord?.slug || (city ? city.toLowerCase().replace(/\s+/g, "-") : existingUser?.city || null);
 
     let updatedUser: any;
     if (existingUser) {
@@ -204,7 +204,7 @@ export async function POST(req: NextRequest) {
               ...(area ? { locality: area } : {}),
             },
           })
-          .catch(() => {});
+          .catch(() => { });
       }
     } else {
       const targetPhone = validatedPhone || e164Phone || null;
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
         phone: updatedUser.phone || "",
         phoneVerified: Boolean(
           updatedUser.phone &&
-            (session.phoneVerified || (!updatedUser.emailVerified && !updatedUser.googleId))
+          (session.phoneVerified || (!updatedUser.emailVerified && !updatedUser.googleId))
         ),
         email: updatedUser.email || session.email || null,
         name: updatedUser.name || fullName,
@@ -261,8 +261,8 @@ export async function POST(req: NextRequest) {
           session.activeRole === "host" && (updatedUser.companion || updatedUser.role === "COMPANION")
             ? "host"
             : updatedUser.role === "COMPANION"
-            ? "host"
-            : "member",
+              ? "host"
+              : "member",
         avatarUrl: updatedUser.companion?.avatarUrl || updatedUser.avatarUrl || session.avatarUrl || null,
         isUnlocked: dbIsUnlocked,
         activePassTier: dbActivePassTier,
