@@ -60,15 +60,30 @@ function attachLogoutHeaders(request: NextRequest, response: NextResponse): Next
   return response;
 }
 
+function resolveSafeRedirectPath(request: NextRequest): string {
+  const url = new URL(request.url);
+  const raw = (url.searchParams.get("next") || url.searchParams.get("redirect") || "/login").trim();
+  if (raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/\\")) {
+    return raw;
+  }
+  return "/login";
+}
+
 export async function POST(request: NextRequest) {
   await clearSessionCookie();
-  const response = NextResponse.json({ success: true, message: "Logged out successfully" });
+  const redirectTo = resolveSafeRedirectPath(request);
+  const response = NextResponse.json({
+    success: true,
+    redirectTo,
+    message: "Logged out successfully",
+  });
   return attachLogoutHeaders(request, response);
 }
 
 export async function GET(request: NextRequest) {
   await clearSessionCookie();
   const origin = new URL(request.url).origin;
-  const response = NextResponse.redirect(new URL("/", origin));
+  const targetPath = resolveSafeRedirectPath(request);
+  const response = NextResponse.redirect(new URL(targetPath, origin));
   return attachLogoutHeaders(request, response);
 }

@@ -240,6 +240,25 @@ export const useAppStore = create<AppState>()(
       },
 
       logout: async () => {
+        set({
+          user: null,
+          memberProfile: null,
+          hostProfile: null,
+          isAuthenticated: false,
+          activeRole: 'member',
+          isLoading: false,
+        });
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.removeItem('companio-auth-storage');
+            localStorage.removeItem('meetzy_saved_companions');
+            sessionStorage.clear();
+          } catch {}
+          // Navigate directly through /api/auth/logout so cookies expire atomically
+          // on the redirect response without blocking on a separate background fetch.
+          window.location.replace('/api/auth/logout?next=%2Flogin');
+          return;
+        }
         try {
           await fetch('/api/auth/logout', {
             method: 'POST',
@@ -248,23 +267,6 @@ export const useAppStore = create<AppState>()(
           });
         } catch (err) {
           console.error('Logout error:', err);
-        } finally {
-          set({
-            user: null,
-            memberProfile: null,
-            hostProfile: null,
-            isAuthenticated: false,
-            activeRole: 'member',
-            isLoading: false,
-          });
-          if (typeof window !== 'undefined') {
-            try {
-              localStorage.removeItem('companio-auth-storage');
-              localStorage.removeItem('meetzy_saved_companions');
-              sessionStorage.clear();
-            } catch {}
-            window.location.replace('/');
-          }
         }
       },
     }),
