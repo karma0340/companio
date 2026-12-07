@@ -57,33 +57,19 @@ export async function getSession(): Promise<UserTokenPayload | null> {
   return verifyUserToken(token);
 }
 
-export async function clearSessionCookie(): Promise<void> {
+export async function clearSessionCookie(forceHostOnly = false): Promise<void> {
   const cookieStore = cookies();
   const cookieName = getSessionCookieName();
-  const cookieDomain = resolveCurrentCookieDomain();
+  const cookieDomain = forceHostOnly ? undefined : resolveCurrentCookieDomain();
   try {
     cookieStore.set(cookieName, "", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
       maxAge: 0,
       expires: new Date(0),
-    });
-    if (cookieDomain) {
-      cookieStore.set(cookieName, "", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        domain: cookieDomain,
-        maxAge: 0,
-        expires: new Date(0),
-      });
-    }
-    cookieStore.delete({
-      name: cookieName,
-      path: "/",
     });
   } catch (err) {
     console.warn("[SESSION COOKIE CLEAR WARN]:", err);

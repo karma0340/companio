@@ -24,9 +24,17 @@ function buildExpiredCookieHeader(
   return parts.join("; ");
 }
 
-function attachLogoutHeaders(request: NextRequest, response: NextResponse): NextResponse {
+function resolveClearDomain(request: NextRequest): string | undefined {
+  const scope = new URL(request.url).searchParams.get("scope");
+  if (scope === "host") {
+    return undefined;
+  }
   const hostHeader = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const cookieDomain = getSessionCookieDomain(hostHeader);
+  return getSessionCookieDomain(hostHeader);
+}
+
+function attachLogoutHeaders(request: NextRequest, response: NextResponse): NextResponse {
+  const cookieDomain = resolveClearDomain(request);
   const proto = request.headers.get("x-forwarded-proto") || "";
   const isSecure = process.env.NODE_ENV === "production" || proto === "https";
 
@@ -41,18 +49,14 @@ function attachLogoutHeaders(request: NextRequest, response: NextResponse): Next
     ])
   );
 
-  const domainsToClear: Array<string | undefined> = [undefined];
-  if (cookieDomain) {
-    domainsToClear.push(cookieDomain, "meetzy.club", "www.meetzy.club");
-  }
-
+  // Set exactly one authoritative Set-Cookie expiration per cookie name so serverless
+  // runtimes that collapse headers by cookie name never overwrite `.meetzy.club` with `www.meetzy.club`.
+  response.headers.delete("Set-Cookie");
   for (const cookieName of possibleCookies) {
-    for (const domain of Array.from(new Set(domainsToClear))) {
-      response.headers.append(
-        "Set-Cookie",
-        buildExpiredCookieHeader(cookieName, { domain, secure: isSecure })
-      );
-    }
+    response.headers.append(
+      "Set-Cookie",
+      buildExpiredCookieHeader(cookieName, { domain: cookieDomain, secure: isSecure })
+    );
   }
 
   response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
@@ -70,7 +74,8 @@ function resolveSafeRedirectPath(request: NextRequest): string {
 }
 
 export async function POST(request: NextRequest) {
-  await clearSessionCookie();
+  const scope = new URL(request.url).searchParams.get("scope");
+  await clearSessionCookie(scope === "host");
   const redirectTo = resolveSafeRedirectPath(request);
   const response = NextResponse.json({
     success: true,
@@ -81,7 +86,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  await clearSessionCookie();
+  const scope = new URL(request.url).searchParams.get("scope");
+  await clearSessionCookie(scope === "host");
   const origin = new URL(request.url).origin;
   const targetPath = resolveSafeRedirectPath(request);
   const response = NextResponse.redirect(new URL(targetPath, origin));

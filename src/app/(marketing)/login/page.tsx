@@ -35,7 +35,7 @@ function LoginContent() {
   const nextUrl = searchParams.get('next') || searchParams.get('redirect') || '/explore';
   const urlIntent = searchParams.get('intent') === 'host' ? 'host' : 'member';
   const toast = useToast();
-  const { isAuthenticated, user, memberProfile, hostProfile, refreshSession, logout } = useAuth();
+  const { memberProfile, hostProfile, refreshSession } = useAuth();
 
   const [intent, setIntent] = useState<'member' | 'host'>(urlIntent);
   const [phone, setPhone] = useState('');
@@ -374,50 +374,6 @@ function LoginContent() {
             <div className="flex items-start gap-2.5 rounded-xl border-2 border-danger bg-danger/10 p-3.5 text-xs font-bold text-danger animate-in fade-in">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
-            </div>
-          )}
-
-          {/* Active Session Notice & Switcher */}
-          {isAuthenticated && user && (
-            <div className="rounded-2xl border-2 border-ink bg-sunny/25 p-3.5 shadow-brutal-sm space-y-2.5 animate-in fade-in">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-ink bg-[#D4F7A5] text-ink font-black text-xs shrink-0">
-                    <CheckCircle2 className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="font-display font-black text-xs text-ink block truncate">
-                      Signed in as {user.name || memberProfile?.fullName || 'Member'}
-                    </span>
-                    <span className="font-mono text-[11px] font-bold text-ink-muted block truncate">
-                      {user.phone ? `+91 ${user.phone.replace('+91', '')}` : user.email || 'Account'} · {user.coinBalance ?? 50} Chat Coins
-                    </span>
-                  </div>
-                </div>
-                <Badge variant="lime" size="sm">
-                  Active
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => routePostAuth()}
-                  className="px-3 py-1.5 rounded-xl border-2 border-ink bg-ink text-paper font-display text-xs font-black shadow-brutal-xs hover:bg-black/80 transition-all cursor-pointer text-center"
-                >
-                  Go to Dashboard →
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await logout();
-                    toast.success('Signed out. You can now sign in with another number.', 'Logged Out');
-                  }}
-                  className="px-3 py-1.5 rounded-xl border-2 border-ink bg-white text-danger hover:bg-danger/10 font-display text-xs font-black shadow-brutal-xs transition-all cursor-pointer text-center"
-                >
-                  Sign Out / Switch
-                </button>
-              </div>
             </div>
           )}
 

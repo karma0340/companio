@@ -254,8 +254,16 @@ export const useAppStore = create<AppState>()(
             localStorage.removeItem('meetzy_saved_companions');
             sessionStorage.clear();
           } catch {}
-          // Navigate directly through /api/auth/logout so cookies expire atomically
-          // on the redirect response without blocking on a separate background fetch.
+          // Expire any legacy host-only cookie quickly (capped at 350ms so UI never hangs),
+          // then navigate straight through /api/auth/logout to expire `.meetzy.club` and open /login.
+          await Promise.race([
+            fetch('/api/auth/logout?scope=host', {
+              method: 'POST',
+              credentials: 'include',
+              cache: 'no-store',
+            }).catch(() => undefined),
+            new Promise((resolve) => setTimeout(resolve, 350)),
+          ]);
           window.location.replace('/api/auth/logout?next=%2Flogin');
           return;
         }
