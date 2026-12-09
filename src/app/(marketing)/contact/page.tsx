@@ -244,8 +244,9 @@ export default function ContactPage() {
               <div className="border-brutal shadow-brutal bg-white p-6 space-y-3">
                 <h3 className="text-sm font-black uppercase text-ink">Official Platform</h3>
                 <div className="text-xs font-bold text-ink/80 space-y-1">
-                  <p>Owned &amp; Operated by: Meetzy.club</p>
-                  <p>Registered Base: Surat, Gujarat, India</p>
+                  <p>Owned &amp; Operated by: VELTRIX LABS (Meetzy.club)</p>
+                  <p>Registered Office: Abhepur Beli, Rupnagar, Punjab 140001 (UDYAM-PB-18-0035598)</p>
+                  <p>Operations Base: Surat, Gujarat, India</p>
                   <p>
                     Instagram:{' '}
                     <a

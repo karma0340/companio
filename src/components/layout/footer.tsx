@@ -182,7 +182,7 @@ export function Footer() {
           </div>
 
           <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border-brutal-sm shadow-brutal-sm text-ink">
-            <span>Operated by Meetzy.club · Surat, Gujarat, India</span>
+            <span>Operated by VELTRIX LABS · Meetzy.club · Surat, Gujarat</span>
           </div>
         </div>
       </div>
