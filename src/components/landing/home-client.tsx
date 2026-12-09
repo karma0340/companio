@@ -225,7 +225,8 @@ export function HomeClient({ initialCompanions, initialTotal }: HomeClientProps)
                 <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-extrabold text-ink">
                   <div className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span>Mobile OTP Verified</span>
+                    {/* Previous: Mobile OTP Verified */}
+                    <span>Google Verified</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />

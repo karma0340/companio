@@ -106,9 +106,10 @@ export default function BecomeACompanionPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border-brutal bg-sunny text-ink font-display text-lg font-black shadow-brutal-sm">
                   1
                 </div>
-                <h3 className="font-display text-lg font-black text-ink">Verify mobile via OTP</h3>
+                {/* Previous: Verify mobile via OTP / Verify your 10-digit Indian mobile number once via live SMS OTP. */}
+                <h3 className="font-display text-lg font-black text-ink">Sign in with Google</h3>
                 <p className="font-body text-xs text-ink-soft leading-relaxed">
-                  Verify your 10-digit Indian mobile number once via live SMS OTP. One verified account powers both Member and Host modes cleanly.
+                  Verify in 1 click with your Google account. One verified account powers both Member and Host modes cleanly.
                 </p>
               </div>
 

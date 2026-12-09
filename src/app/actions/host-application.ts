@@ -40,10 +40,10 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
     const cleanedInputPhone = String(input.phone || '').replace(/\D/g, '').slice(-10);
     const resolvedPhone =
       session?.phone || (cleanedInputPhone.length === 10 ? `+91${cleanedInputPhone}` : '');
-    if (!session?.userId || !resolvedPhone) {
+    if (!session?.userId) {
       return {
         success: false,
-        error: 'Please sign in and provide a valid 10-digit mobile number before applying.',
+        error: 'Please Continue with Google (sign in) before applying.',
       };
     }
 
@@ -220,10 +220,10 @@ export async function submitHostApplicationAction(input: SubmitHostApplicationIn
       }
     }
 
-    // Save HostApplication record
+    // Save HostApplication record (HostApplication.phone column stays populated cleanly for legacy & Google applicants)
     const application = await prisma.hostApplication.create({
       data: {
-        phone: existingUser.phone || resolvedPhone,
+        phone: existingUser.phone || resolvedPhone || existingUser.email || session.userId,
         fullName: input.fullName.trim(),
         city: cityRecord.name,
         locality: input.locality?.trim() || null,

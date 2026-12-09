@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import {
   Lock,
   ShieldCheck,
   Check,
   Sparkles,
   X,
-  Phone,
+  // Phone,
   ArrowRight,
   Loader2,
   CheckCircle2,
@@ -36,19 +37,22 @@ export function UnlockProfileModal({
   companion,
   onSuccess,
 }: UnlockProfileModalProps) {
+  const pathname = usePathname();
   const { error, success } = useToast();
   const { user, isAuthenticated, refreshSession } = useAuth();
 
   const [selectedTier, setSelectedTier] = useState<PassTier>('THREE_MONTH');
   const [platonicAgreed, setPlatonicAgreed] = useState(true);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
-  // Auth subflow states for guests
+  /* TODO: Re-enable guest SMS OTP state & handlers when DLT/WhatsApp is active
   const [phone, setPhone] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [fullName, setFullName] = useState('');
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
+  */
 
   // Payment loading state
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
@@ -58,6 +62,7 @@ export function UnlockProfileModal({
     ? `${companion.name.slice(0, 3)}****`
     : 'Companion';
 
+  /* TODO: Re-enable SMS OTP dispatch & verify in modal when DLT/WhatsApp is active
   const handleSendOtp = async () => {
     const clean = phone.replace(/\D/g, '');
     if (clean.length < 10) {
@@ -118,6 +123,7 @@ export function UnlockProfileModal({
       setIsVerifyingOtp(false);
     }
   };
+  */
 
   const initiatePassPayment = async (verifiedPhone?: string, verifiedUserId?: string) => {
     if (!platonicAgreed) {
@@ -127,10 +133,9 @@ export function UnlockProfileModal({
 
     setIsProcessingPayment(true);
     try {
-      const cleanInputDigits = phone.replace(/\D/g, '').slice(-10);
-      const enteredPhone = cleanInputDigits.length === 10 ? `+91${cleanInputDigits}` : '';
-      const contactPhone = verifiedPhone || enteredPhone || user?.phone || '';
-      const contactName = fullName.trim() || user?.name || 'Member';
+      const contactPhone = verifiedPhone || user?.phone || '';
+      const contactEmail = user?.email || '';
+      const contactName = user?.name || 'Member';
 
       // 1. Create order on server
       const orderRes = await fetch('/api/passes/create-order', {
@@ -138,7 +143,8 @@ export function UnlockProfileModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tier: selectedTier,
-          phone: contactPhone,
+          phone: contactPhone || undefined,
+          email: contactEmail || undefined,
           name: contactName,
           userId: verifiedUserId || user?.id,
         }),
@@ -167,7 +173,8 @@ export function UnlockProfileModal({
         order_id: orderId,
         prefill: {
           name: contactName,
-          contact: contactPhone,
+          ...(contactEmail ? { email: contactEmail } : {}),
+          ...(contactPhone ? { contact: contactPhone } : {}),
         },
         theme: {
           color: '#101828',
@@ -182,7 +189,8 @@ export function UnlockProfileModal({
                 paymentId: paymentResponse.razorpay_payment_id,
                 signature: paymentResponse.razorpay_signature,
                 tier: selectedTier,
-                phone: contactPhone,
+                phone: contactPhone || undefined,
+                email: contactEmail || undefined,
                 name: contactName,
               }),
             });
@@ -215,13 +223,10 @@ export function UnlockProfileModal({
   };
 
   const handleMainCtaClick = () => {
-    if (!isAuthenticated && !otpSent) {
-      // Focus on mobile input or prompt send
-      handleSendOtp();
-      return;
-    }
-    if (!isAuthenticated && otpSent) {
-      handleVerifyOtpAndProceed();
+    if (!isAuthenticated) {
+      setGoogleLoading(true);
+      const nextTarget = pathname || '/explore';
+      window.location.href = `/api/auth/google?intent=member&next=${encodeURIComponent(nextTarget)}`;
       return;
     }
     initiatePassPayment();
@@ -380,7 +385,7 @@ export function UnlockProfileModal({
           </label>
         </div>
 
-        {/* Member Details or Guest Mobile OTP Section */}
+        {/* Member Details or Guest Google Sign-In Section */}
         {isAuthenticated ? (
           <div className="mt-4 rounded-2xl border-2 border-ink bg-paper p-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -389,7 +394,9 @@ export function UnlockProfileModal({
               </div>
               <div>
                 <div className="text-xs font-black text-ink">{user?.name || 'Verified Member'}</div>
-                <div className="text-[11px] font-mono font-bold text-ink-muted">{user?.phone || 'Logged in'}</div>
+                <div className="text-[11px] font-mono font-bold text-ink-muted">
+                  {user?.email || user?.phone || 'Google Verified'}
+                </div>
               </div>
             </div>
             <span className="text-[10px] font-black uppercase tracking-wider bg-ink text-white px-2.5 py-1 rounded-lg">
@@ -397,80 +404,17 @@ export function UnlockProfileModal({
             </span>
           </div>
         ) : (
-          <div className="mt-4 rounded-2xl border-2 border-ink bg-white p-4 space-y-3">
+          <div className="mt-4 rounded-2xl border-2 border-ink bg-paper p-4 space-y-1.5">
             <div className="flex items-center gap-2">
-              <Phone className="h-4 w-4 text-ink" />
+              <ShieldCheck className="h-4 w-4 text-ink" />
               <span className="text-xs font-black uppercase text-ink">
-                Step 1: Your Details (+91)
+                Step 1: Sign in with Google
               </span>
             </div>
-
-            <div className="space-y-2">
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your Full Name (e.g. Rahul Sharma)"
-                disabled={otpSent}
-                className="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-xs font-bold text-ink focus:outline-none focus:bg-white"
-              />
-
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-black text-ink-muted">
-                    +91
-                  </span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="98765 43210"
-                    disabled={otpSent}
-                    className="w-full rounded-xl border-2 border-ink bg-paper pl-11 pr-3 py-2 font-mono text-sm font-bold text-ink focus:outline-none focus:bg-white"
-                  />
-                </div>
-
-                {!otpSent ? (
-                  <button
-                    type="button"
-                    onClick={handleSendOtp}
-                    disabled={isSendingOtp}
-                    className="rounded-xl border-2 border-ink bg-sunny px-3.5 py-2 font-display text-xs font-black text-ink shadow-brutal-xs hover:bg-sunny-soft transition cursor-pointer shrink-0 disabled:opacity-50"
-                  >
-                    {isSendingOtp ? 'Sending...' : 'Send OTP'}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setOtpCode('');
-                    }}
-                    className="rounded-xl border border-ink/30 bg-paper px-2.5 py-2 text-[11px] font-bold text-ink-muted hover:text-ink cursor-pointer shrink-0"
-                  >
-                    Change
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {otpSent && (
-              <div className="space-y-2 pt-1 animate-in fade-in">
-                <p className="text-[11px] font-bold text-ink-soft">
-                  Enter the 6-digit OTP sent via SMS to +91 {phone.replace(/\D/g, '').slice(-10)}.
-                </p>
-
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Enter 6-digit OTP"
-                  className="w-full rounded-xl border-2 border-ink bg-paper px-3 py-2 font-mono text-sm font-bold tracking-widest text-ink focus:outline-none focus:bg-white text-center"
-                />
-              </div>
-            )}
+            <p className="text-[11px] font-bold text-ink-soft">
+              1-click verified account — no mobile OTP needed. You&apos;ll unlock profiles cleanly right after sign-in.
+            </p>
+            {/* TODO: Re-enable guest mobile + OTP inputs when DLT/WhatsApp is active */}
           </div>
         )}
 
@@ -479,22 +423,17 @@ export function UnlockProfileModal({
           <button
             type="button"
             onClick={handleMainCtaClick}
-            disabled={isProcessingPayment || isVerifyingOtp || !platonicAgreed}
+            disabled={isProcessingPayment || googleLoading || !platonicAgreed}
             className="w-full flex items-center justify-center gap-2 rounded-2xl border-3 border-ink bg-ink text-white py-3.5 font-display text-sm font-black shadow-brutal hover:bg-black transition-all btn-press cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isProcessingPayment || isVerifyingOtp ? (
+            {isProcessingPayment || googleLoading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin text-white" />
-                <span>Processing...</span>
+                <span>{googleLoading ? 'Connecting to Google...' : 'Processing...'}</span>
               </>
-            ) : !isAuthenticated && !otpSent ? (
+            ) : !isAuthenticated ? (
               <>
-                <span>Continue with Phone Number</span>
-                <ArrowRight className="h-4 w-4" />
-              </>
-            ) : !isAuthenticated && otpSent ? (
-              <>
-                <span>Verify &amp; Unlock · ₹{currentOption.price}</span>
+                <span>Continue with Google to Unlock</span>
                 <ArrowRight className="h-4 w-4" />
               </>
             ) : (
@@ -506,7 +445,9 @@ export function UnlockProfileModal({
           </button>
 
           <div className="text-center text-[11px] font-bold text-ink-muted">
-            Step 1: Mobile code · Step 2: Pay by UPI / Razorpay
+            {isAuthenticated
+              ? 'Instant Activation · Pay safely via UPI / Razorpay'
+              : 'Step 1: Continue with Google · Step 2: Pay by UPI / Razorpay'}
           </div>
         </div>
       </div>

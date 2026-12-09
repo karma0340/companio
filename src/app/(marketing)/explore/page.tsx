@@ -10,8 +10,9 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Explore Verified Local Companions Across India',
+  // Previous: Browse mobile OTP-verified companions...
   description:
-    'Browse mobile OTP-verified companions in Chandigarh, Delhi NCR, Bengaluru, Mumbai, Pune, and Hyderabad. Filter by city, activity, gender, or availability.',
+    'Browse Google-verified companions in Chandigarh, Delhi NCR, Bengaluru, Mumbai, Pune, and Hyderabad. Filter by city, activity, gender, or availability.',
   path: '/explore',
   keywords: [
     'explore companions India',

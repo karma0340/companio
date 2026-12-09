@@ -131,15 +131,16 @@ export default function MemberOnboardingPage() {
   const currentCity = watch('city');
   const currentArea = watch('area');
   const fullName = watch('fullName');
-  const phoneInput = watch('phone');
+  // TODO: Re-enable SMS OTP / phone check when DLT/WhatsApp is active
+  // const phoneInput = watch('phone');
   const emergencyContact = watch('emergencyContact');
-  const phoneCheck = validateIndianMobileNumber(phoneInput || '');
+  // const phoneCheck = validateIndianMobileNumber(phoneInput || '');
   const isNameValid = Boolean(fullName && fullName.trim().length >= 2);
-  const isPhoneValid = hasSessionPhone || phoneCheck.isValid;
+  // const isPhoneValid = hasSessionPhone || phoneCheck.isValid;
   const isCityValid = Boolean(currentCity && currentCity.trim().length >= 2);
   const isEmergencyValid = !emergencyContact || emergencyContact.trim().length === 0 || emergencyContact.replace(/\D/g, '').length === 10;
   const isGenderValid = selectedGender !== null;
-  const canSubmit = isNameValid && isPhoneValid && isCityValid && isEmergencyValid && isGenderValid;
+  const canSubmit = isNameValid && isCityValid && isEmergencyValid && isGenderValid;
 
   const handleGenderSelect = (gender: 'female' | 'male') => {
     setSelectedGender(gender);
@@ -188,10 +189,12 @@ export default function MemberOnboardingPage() {
       return;
     }
 
+    /* TODO: Re-enable SMS OTP / mobile requirement when DLT/WhatsApp is active
     if (!hasSessionPhone && !phoneCheck.isValid) {
       toast.error(phoneCheck.error || 'Please enter a valid 10-digit Indian mobile number.', 'Mobile Number Required');
       return;
     }
+    */
 
     if (data.emergencyContact) {
       const cleanContact = data.emergencyContact.replace(/\D/g, '');
@@ -208,7 +211,8 @@ export default function MemberOnboardingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...data,
-          phone: hasSessionPhone ? sessionPhoneDigits : phoneCheck.nationalNumber,
+          // Preserve existing phone for legacy mobile-registered members without requiring phone for Google signups
+          phone: hasSessionPhone ? sessionPhoneDigits : '',
           fullName: trimmedName,
           gender: selectedGender,
         }),
@@ -224,7 +228,7 @@ export default function MemberOnboardingPage() {
       if (!res.ok) {
         if (res.status === 401) {
           toast.error(
-            'Your login session has expired. Please sign in again with your mobile number.',
+            'Your login session has expired. Please Continue with Google to sign in again.',
             'Session Expired'
           );
           router.push('/login');
@@ -334,7 +338,7 @@ export default function MemberOnboardingPage() {
               </span>
             </div>
 
-            {/* Mobile Number (+91) */}
+            {/* TODO: Re-enable Mobile Number (+91) input when DLT/WhatsApp is active
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="block font-display text-xs font-black uppercase text-ink">
@@ -377,6 +381,7 @@ export default function MemberOnboardingPage() {
                 </span>
               )}
             </div>
+            */}
 
             {/* Live Location / City Section */}
             <div className="space-y-3 rounded-2xl border-2 border-ink bg-paper/60 p-4 shadow-brutal-xs">
@@ -541,7 +546,7 @@ export default function MemberOnboardingPage() {
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900 animate-in fade-in space-y-1">
                 {!isGenderValid && <div>• Please select your gender (Male or Female).</div>}
                 {!isNameValid && <div>• Please enter your full name (at least 2 characters).</div>}
-                {!isPhoneValid && <div>• Please enter a valid 10-digit Indian mobile number.</div>}
+                {/* {!isPhoneValid && <div>• Please enter a valid 10-digit Indian mobile number.</div>} */}
                 {!isCityValid && <div>• Please search, type, or auto-detect your city.</div>}
                 {!isEmergencyValid && <div>• Emergency contact number must be exactly 10 digits.</div>}
               </div>

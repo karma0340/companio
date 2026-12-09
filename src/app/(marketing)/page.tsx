@@ -9,8 +9,9 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Find a Buddy, Not a Date — Verified Local Companions Across India',
+  // Previous: Book mobile OTP-verified companions...
   description:
-    'Book mobile OTP-verified companions in Chandigarh, Delhi NCR, Bengaluru, Mumbai, Pune, and Hyderabad for coffee chats, movies, gym, and food walks. 100% platonic, public venues only.',
+    'Book Google-verified companions in Chandigarh, Delhi NCR, Bengaluru, Mumbai, Pune, and Hyderabad for coffee chats, movies, gym, and food walks. 100% platonic, public venues only.',
   path: '/',
 });
 

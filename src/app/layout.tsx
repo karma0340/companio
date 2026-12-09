@@ -57,8 +57,9 @@ export const metadata: Metadata = {
     default: "Meetzy.club — Find a Buddy, Not a Date | Verified Local Companions in India",
     template: "%s | Meetzy.club",
   },
+  // Previous: Connect with mobile OTP-verified local hosts across India.
   description:
-    "Looking for a gym partner, movie buddy, coffee companion, or city guide? Connect with mobile OTP-verified local hosts across India. 100% platonic, escrow-safe, public venues only.",
+    "Looking for a gym partner, movie buddy, coffee companion, or city guide? Connect with Google-verified local hosts across India. 100% platonic, escrow-safe, public venues only.",
   keywords: [
     "platonic companion India",
     "rent a friend India",
@@ -82,8 +83,9 @@ export const metadata: Metadata = {
     url: "/",
     siteName: "Meetzy.club",
     title: "Meetzy.club — Find a Buddy, Not a Date | Verified Local Companions",
+    // Previous: Book mobile OTP-verified local companions...
     description:
-      "Book mobile OTP-verified local companions for coffee chats, movies, gym spotting, and city walks across India. 100% platonic, public places only, escrow protected.",
+      "Book Google-verified local companions for coffee chats, movies, gym spotting, and city walks across India. 100% platonic, public places only, escrow protected.",
     images: [
       {
         url: DEFAULT_OG_IMAGE,

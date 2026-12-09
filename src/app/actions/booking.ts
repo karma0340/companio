@@ -103,9 +103,10 @@ export async function createBookingAction(input: CreateBookingInput) {
       };
     }
 
-    // Resolve authenticated member record
+    // Resolve authenticated member record (preserves legacy phone lookup alongside Google/userId)
     const effectiveMemberId = session?.userId || input.memberId;
-    const cleanPhone = `+91${input.memberPhone.replace(/\D/g, '').slice(-10)}`;
+    const rawDigits = String(input.memberPhone || '').replace(/\D/g, '').slice(-10);
+    const cleanPhone = rawDigits.length === 10 ? `+91${rawDigits}` : '';
 
     let user = effectiveMemberId
       ? await prisma.user.findUnique({ where: { id: effectiveMemberId } })
@@ -118,7 +119,7 @@ export async function createBookingAction(input: CreateBookingInput) {
     if (!user) {
       return {
         success: false,
-        error: 'Please sign in with your verified mobile number to book a meetup.',
+        error: 'Please sign in with Google to book a meetup.',
       };
     }
 

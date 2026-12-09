@@ -219,7 +219,7 @@ function BookPageContent({ companionId }: { companionId: string }) {
   const handleFinalBookingAndPayment = async () => {
     if (!companion) return;
     if (!isAuthenticated) {
-      toast.error('Please verify your mobile number via SMS OTP before booking.', 'Sign In Required');
+      toast.error('Please Continue with Google before booking a meetup.', 'Sign In Required');
       router.push(`/login?intent=member&next=${encodeURIComponent(`/book/${companionId}`)}`);
       return;
     }
@@ -228,10 +228,12 @@ function BookPageContent({ companionId }: { companionId: string }) {
       return;
     }
     const cleanPhone = memberPhone.replace(/\D/g, '').slice(-10);
+    /* TODO: Re-enable mandatory mobile check at booking checkout when DLT/WhatsApp is active
     if (cleanPhone.length !== 10) {
       toast.error('Please enter a valid 10-digit Indian phone number.', 'Phone Required');
       return;
     }
+    */
     if (!agreedPlatonic) {
       toast.error('You must agree to the strictly platonic public rules to proceed.', 'Agreement Required');
       return;
@@ -272,7 +274,8 @@ function BookPageContent({ companionId }: { companionId: string }) {
         order_id: rzpOrderId,
         prefill: {
           name: memberName.trim(),
-          contact: `+91${cleanPhone}`,
+          ...(user?.email ? { email: user.email } : {}),
+          ...(cleanPhone.length === 10 ? { contact: `+91${cleanPhone}` } : {}),
         },
         theme: {
           color: '#101828',
@@ -283,7 +286,7 @@ function BookPageContent({ companionId }: { companionId: string }) {
               companionId: companion.id,
               memberId: user?.id,
               memberName: memberName.trim(),
-              memberPhone: `+91 ${cleanPhone}`,
+              memberPhone: cleanPhone.length === 10 ? `+91 ${cleanPhone}` : '',
               activitySlug: selectedActivity,
               date: selectedDateIso,
               startTime: selectedTimeLabel,
@@ -755,10 +758,10 @@ function BookPageContent({ companionId }: { companionId: string }) {
             {/* Member Details + Platonic Pledge */}
             <div className="rounded-2xl border-2 border-ink bg-white p-4 space-y-3">
               <span className="text-[11px] font-black uppercase tracking-wider text-ink block">
-                Your Contact for Host Check-In
+                Your Name for Host Check-In
               </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5">
                 <input
                   type="text"
                   value={memberName}
@@ -766,6 +769,7 @@ function BookPageContent({ companionId }: { companionId: string }) {
                   placeholder="Your Name"
                   className="rounded-xl border-2 border-ink bg-paper px-3 py-2 font-display text-xs font-bold text-ink focus:outline-none focus:bg-white"
                 />
+                {/* TODO: Re-enable 10-digit Mobile (+91) input at booking checkout when DLT/WhatsApp is active
                 <input
                   type="tel"
                   maxLength={10}
@@ -776,12 +780,9 @@ function BookPageContent({ companionId }: { companionId: string }) {
                     setMemberPhone(e.target.value.replace(/\D/g, ''));
                   }}
                   placeholder="10-digit Mobile (+91)"
-                  className={`rounded-xl border-2 border-ink px-3 py-2 font-mono text-xs font-bold text-ink focus:outline-none ${
-                    isAuthenticated && (user?.phone || memberProfile?.phone)
-                      ? 'bg-paper-deep/60 cursor-not-allowed'
-                      : 'bg-paper focus:bg-white'
-                  }`}
+                  ...
                 />
+                */}
               </div>
 
               <label htmlFor="review-platonic" className="flex items-start gap-2 pt-0.5 cursor-pointer">
@@ -808,9 +809,10 @@ function BookPageContent({ companionId }: { companionId: string }) {
 
             {(() => {
               const isNameValid = Boolean(memberName && memberName.trim().length >= 2);
-              const isPhoneValid = memberPhone.replace(/\D/g, '').length === 10;
+              // TODO: Re-enable phone validation when DLT/WhatsApp is active
+              // const isPhoneValid = memberPhone.replace(/\D/g, '').length === 10;
               const isPlatonicValid = Boolean(agreedPlatonic);
-              const isFormValid = isNameValid && isPhoneValid && isPlatonicValid;
+              const isFormValid = isNameValid && isPlatonicValid;
 
               return (
                 <>
@@ -818,8 +820,6 @@ function BookPageContent({ companionId }: { companionId: string }) {
                     <div className="rounded-xl border-2 border-amber-500 bg-amber-50 px-3.5 py-2.5 text-[11px] font-bold text-amber-950">
                       {!isNameValid
                         ? 'Enter your name (min 2 chars).'
-                        : !isPhoneValid
-                        ? `Enter your 10-digit mobile number (${memberPhone.replace(/\D/g, '').length}/10).`
                         : 'Confirm the platonic meetup checkbox above.'}
                     </div>
                   )}

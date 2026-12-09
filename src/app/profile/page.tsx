@@ -60,7 +60,7 @@ export default function ProfilePage() {
   const hasSavedPhone = cleanPhone.length === 10;
   const displayPhone = hasSavedPhone
     ? `+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)}`
-    : (user?.email || 'No mobile linked');
+    : (user?.email || 'Google Verified');
 
   const gender: GenderType = (memberProfile?.gender as GenderType) === 'male' ? 'male' : 'female';
   const [editGender, setEditGender] = useState<GenderType>(gender);
@@ -187,7 +187,7 @@ export default function ProfilePage() {
       if (!res.ok) {
         if (res.status === 401) {
           toast.error(
-            'Your login session has expired. Please sign in again with your mobile number.',
+            'Your login session has expired. Please sign in again.',
             'Session Expired'
           );
           router.push('/login');
@@ -247,7 +247,8 @@ export default function ProfilePage() {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                   <Badge variant="lime" size="sm">
-                    {user?.phoneVerified ? 'OTP Verified' : 'Verified Member'}
+                    {/* Preserves OTP Verified badge for legacy mobile-registered members */}
+                    {user?.phoneVerified ? 'OTP Verified' : 'Google Verified'}
                   </Badge>
                   <span className="text-xs font-mono font-bold text-ink-muted">
                     {displayPhone}
@@ -421,14 +422,14 @@ export default function ProfilePage() {
                   />
                 </div>
 
-                {/* Mobile Number */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="block font-display text-xs font-black uppercase text-ink">
-                      Mobile Number (+91)
-                    </label>
-                    {hasSavedPhone && (
-                      user?.phoneVerified ? (
+                {/* TODO: Re-enable Mobile Number (+91) input when DLT/WhatsApp is active; keep existing legacy phone preserved read-only if already saved */}
+                {hasSavedPhone && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block font-display text-xs font-black uppercase text-ink">
+                        Mobile Number (+91)
+                      </label>
+                      {user?.phoneVerified ? (
                         <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 rounded">
                           OTP Verified
                         </span>
@@ -436,31 +437,24 @@ export default function ProfilePage() {
                         <span className="text-[10px] font-black uppercase text-ink bg-[#D4F7A5] border border-ink px-1.5 py-0.5 rounded">
                           Registered
                         </span>
-                      )
-                    )}
+                      )}
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xs font-black text-ink-muted">
+                        +91
+                      </span>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        readOnly
+                        {...register('phone')}
+                        className="w-full rounded-xl border-brutal pl-12 pr-4 py-2.5 font-mono text-sm font-bold text-ink focus:outline-none bg-paper-deep/50 cursor-not-allowed"
+                      />
+                    </div>
                   </div>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xs font-black text-ink-muted">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      readOnly={hasSavedPhone}
-                      {...register('phone')}
-                      placeholder="Enter 10-digit mobile number"
-                      className={`w-full rounded-xl border-brutal pl-12 pr-4 py-2.5 font-mono text-sm font-bold text-ink focus:outline-none ${
-                        hasSavedPhone ? 'bg-paper-deep/50 cursor-not-allowed' : 'bg-white focus:shadow-brutal'
-                      }`}
-                    />
-                  </div>
-                  {!hasSavedPhone && (
-                    <span className="text-[11px] text-ink-muted block">
-                      Add your 10-digit mobile number so your account works seamlessly across bookings and Host Studio.
-                    </span>
-                  )}
-                </div>
+                )}
+                {/* {!hasSavedPhone && ( ... mobile input hidden while Google Auth only is active ... )} */}
 
                 {/* City & Area */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

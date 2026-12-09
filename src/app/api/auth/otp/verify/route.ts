@@ -25,8 +25,18 @@ export async function POST(req: NextRequest) {
     if (isEmail) {
       identifier = rawInput.toLowerCase();
     } else {
+      // TODO: Re-enable mobile OTP verification when DLT/WhatsApp is active
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Mobile SMS verification is temporarily paused. Please Continue with Google.",
+        },
+        { status: 410 }
+      );
+      /*
       const cleanPhone = rawInput.replace(/[\s-]/g, "");
       identifier = cleanPhone.startsWith("+91") ? cleanPhone : `+91${cleanPhone}`;
+      */
     }
 
     const isFirebaseVerified = Boolean(body.firebaseVerified);

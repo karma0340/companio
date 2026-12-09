@@ -201,7 +201,7 @@ function DashboardContent() {
   const displayPhone =
     cleanPhone.length === 10
       ? `+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)}`
-      : user?.phone || user?.email || 'No mobile linked';
+      : user?.phone || user?.email || 'Google Verified';
 
   const referralCode = user?.referralCode || '';
   const referralLink = referralCode ? `https://meetzy.club/?ref=${referralCode}` : 'https://meetzy.club/';
@@ -848,7 +848,7 @@ function DashboardContent() {
               {isEditingProfile ? (
                 <form onSubmit={handleSaveProfile} className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1">
+                    <div className={`space-y-1 ${cleanPhone.length === 10 ? '' : 'sm:col-span-2'}`}>
                       <label className="text-xs font-black uppercase text-ink">Your Name</label>
                       <input
                         type="text"
@@ -859,20 +859,20 @@ function DashboardContent() {
                       />
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-xs font-black uppercase text-ink">Mobile Number (+91)</label>
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        maxLength={10}
-                        readOnly={cleanPhone.length === 10}
-                        value={editPhone}
-                        onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="10-digit mobile number"
-                        className={`w-full rounded-xl border-2 border-ink px-3 py-2 font-mono text-sm font-bold text-ink focus:outline-none ${cleanPhone.length === 10 ? 'bg-paper-deep/50 cursor-not-allowed' : 'bg-paper focus:bg-white'
-                          }`}
-                      />
-                    </div>
+                    {/* TODO: Re-enable mobile edit input when DLT/WhatsApp is active; keep legacy mobile read-only if present */}
+                    {cleanPhone.length === 10 && (
+                      <div className="space-y-1">
+                        <label className="text-xs font-black uppercase text-ink">Mobile Number (+91)</label>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
+                          readOnly
+                          value={editPhone}
+                          className="w-full rounded-xl border-2 border-ink px-3 py-2 font-mono text-sm font-bold text-ink focus:outline-none bg-paper-deep/50 cursor-not-allowed"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -956,10 +956,12 @@ function DashboardContent() {
                     <span className="text-sm font-black">{userName}</span>
                   </div>
 
-                  <div>
-                    <span className="text-[10px] font-black uppercase text-ink-muted block">Phone</span>
-                    <span className="font-mono text-sm">{displayPhone}</span>
-                  </div>
+                  {cleanPhone.length === 10 && (
+                    <div>
+                      <span className="text-[10px] font-black uppercase text-ink-muted block">Phone</span>
+                      <span className="font-mono text-sm">{displayPhone}</span>
+                    </div>
+                  )}
 
                   <div>
                     <span className="text-[10px] font-black uppercase text-ink-muted block">City</span>

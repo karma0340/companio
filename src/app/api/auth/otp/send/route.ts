@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { checkOtpCooldown, clearOtp, generateAndStoreOtp } from "@/lib/otp-store";
-import { sendSmsOtp } from "@/lib/sms";
+import { clearOtp, generateAndStoreOtp } from "@/lib/otp-store";
+// TODO: Re-enable SMS OTP when DLT/WhatsApp is active
+// import { checkOtpCooldown } from "@/lib/otp-store";
+// import { sendSmsOtp } from "@/lib/sms";
 import { sendEmailOtp } from "@/lib/email";
-import { validateIndianMobileNumber } from "@/lib/phone";
+// import { validateIndianMobileNumber } from "@/lib/phone";
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,7 +13,7 @@ export async function POST(req: NextRequest) {
 
     if (!rawInput) {
       return NextResponse.json(
-        { success: false, error: "Please provide a valid 10-digit Indian mobile number." },
+        { success: false, error: "Please Continue with Google to sign in." },
         { status: 400 }
       );
     }
@@ -29,6 +31,16 @@ export async function POST(req: NextRequest) {
       }
       identifier = rawInput.toLowerCase();
     } else {
+      // TODO: Re-enable SMS OTP when DLT/WhatsApp is active
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Mobile SMS verification is temporarily paused. Please Continue with Google.",
+          provider: "SMS_DISABLED",
+        },
+        { status: 410 }
+      );
+      /*
       const phoneValidation = validateIndianMobileNumber(rawInput);
       if (!phoneValidation.isValid) {
         return NextResponse.json(
@@ -52,10 +64,13 @@ export async function POST(req: NextRequest) {
           { status: 429 }
         );
       }
+      */
     }
 
     const code = generateAndStoreOtp(identifier);
-    const result = isEmail ? await sendEmailOtp(identifier, code) : await sendSmsOtp(identifier, code);
+    // TODO: Re-enable SMS dispatch branch when DLT/WhatsApp is active:
+    // const result = isEmail ? await sendEmailOtp(identifier, code) : await sendSmsOtp(identifier, code);
+    const result = await sendEmailOtp(identifier, code);
 
     if (!result || !result.success) {
       clearOtp(identifier);

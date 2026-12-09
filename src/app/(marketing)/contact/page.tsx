@@ -157,19 +157,20 @@ export default function ContactPage() {
                       />
                     </div>
 
+                    {/* TODO: Re-enable Mobile Number field in Contact Form when DLT/WhatsApp is active
                     <div>
                       <label className="block text-xs font-black uppercase text-ink mb-1">
                         Mobile Number
                       </label>
                       <input
                         type="tel"
-                        required
                         placeholder="Enter 10-digit mobile number"
                         value={form.phone}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
                         className="w-full border-2 border-ink bg-paper px-3.5 py-2.5 text-xs font-bold text-ink placeholder:text-ink/40 focus:outline-none"
                       />
                     </div>
+                    */}
                   </div>
 
                   <div>

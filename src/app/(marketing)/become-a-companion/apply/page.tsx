@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { validateIndianMobileNumber } from "@/lib/phone";
+// TODO: Re-enable SMS OTP when DLT/WhatsApp is active
+// import { validateIndianMobileNumber } from "@/lib/phone";
 import {
   ChevronLeft,
   ShieldCheck,
@@ -15,7 +16,7 @@ import {
   Lock,
   Trash2,
   Check,
-  Phone,
+  // Phone,
   Loader2,
   Wallet,
   Navigation,
@@ -29,7 +30,7 @@ import { HOST_REGISTRATION_FEE } from "@/lib/data";
 import { HostPackTier } from "@/types";
 import { openRazorpayCheckout } from "@/lib/payments/razorpay";
 import { useToast } from "@/components/ui/toast";
-import { useWebOtp } from "@/hooks/use-web-otp";
+// import { useWebOtp } from "@/hooks/use-web-otp";
 import { triggerCelebration } from "@/components/ui/celebration";
 import { processAvatarUploadFile } from "@/lib/image-upload";
 import { HostAvatar } from "@/components/ui/host-avatar";
@@ -46,7 +47,9 @@ function CompanionApplyForm() {
   const initialPack: HostPackTier =
     urlPack === "STARTER" || urlPack === "ELITE" ? urlPack : "PRO";
 
-  // Inline OTP Gate state for unauthenticated visitors
+  const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
+
+  /* TODO: Re-enable Inline OTP Gate state for unauthenticated visitors when DLT/WhatsApp is active
   const [authPhone, setAuthPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
@@ -54,6 +57,7 @@ function CompanionApplyForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
+  */
 
   const [step, setStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -90,15 +94,17 @@ function CompanionApplyForm() {
   const [isAvatarProcessing, setIsAvatarProcessing] = useState<boolean>(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
+  /* TODO: Re-enable OTP resend cooldown when DLT/WhatsApp is active
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const t = setTimeout(() => setResendCooldown((prev) => Math.max(0, prev - 1)), 1000);
     return () => clearTimeout(t);
   }, [resendCooldown]);
+  */
 
   const sessionPhoneDigits = (user?.phone || memberProfile?.phone || "").replace(/\D/g, "").slice(-10);
   const hasSessionPhone = sessionPhoneDigits.length === 10;
-  const isPhoneOtpVerified = Boolean(user?.phoneVerified && hasSessionPhone);
+  // const isPhoneOtpVerified = Boolean(user?.phoneVerified && hasSessionPhone);
   const savedExistingAvatar = isCustomHostPhoto(hostProfile?.avatarUrl)
     ? hostProfile?.avatarUrl || ""
     : isCustomHostPhoto(user?.avatarUrl)
@@ -216,6 +222,7 @@ function CompanionApplyForm() {
     }
   }, [user, memberProfile, hostProfile, hasSessionPhone, sessionPhoneDigits]);
 
+  /* TODO: Re-enable SMS OTP Step 0 handlers & WebOTP when DLT/WhatsApp is active
   const handleSendAuthOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
@@ -298,6 +305,7 @@ function CompanionApplyForm() {
     e.preventDefault();
     await verifyOtpValue(otpCode.trim());
   };
+  */
 
   const handleActivityToggle = (act: string) => {
     setFormData((prev) => {
@@ -362,7 +370,8 @@ function CompanionApplyForm() {
   };
 
   const phoneDigits = formData.phone.replace(/\D/g, "");
-  const phoneValidation = validateIndianMobileNumber(formData.phone);
+  // TODO: Re-enable mobile phone validation when DLT/WhatsApp is active
+  // const phoneValidation = validateIndianMobileNumber(formData.phone);
   const ageNum = parseInt(formData.age, 10);
   const hourlyNum = Math.min(1299, Math.max(399, parseInt(formData.hourlyRate, 10) || 499));
   const selectedPack = {
@@ -379,7 +388,7 @@ function CompanionApplyForm() {
 
   const isStep1Valid = Boolean(
     formData.fullName.trim().length >= 2 &&
-      (hasSessionPhone ? phoneDigits.length === 10 : phoneValidation.isValid) &&
+      // (hasSessionPhone ? phoneDigits.length === 10 : phoneValidation.isValid) &&
       formData.gender &&
       formData.city &&
       formData.age &&
@@ -417,41 +426,15 @@ function CompanionApplyForm() {
 
     if (step === 1) {
       if (!isStep1Valid) {
-        setErrorMessage("Please enter your full legal name, valid 10-digit Indian mobile number, and age (18+).");
+        setErrorMessage("Please enter your full legal name, city, and age (18+).");
         return;
       }
 
-      // If this Google/Email account had no saved mobile number yet, persist Step 1 details (including mobile) to DB now
+      /* TODO: Re-enable saving mobile number to DB in Step 1 when DLT/WhatsApp is active
       if (!hasSessionPhone && phoneValidation.isValid && isAuthenticated) {
-        setIsSubmitting(true);
-        try {
-          const cityObj = CITIES.find((c) => c.name === formData.city);
-          const saveRes = await fetch("/api/user/member-profile", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              fullName: formData.fullName.trim(),
-              phone: phoneValidation.nationalNumber,
-              gender: formData.gender,
-              city: cityObj?.slug || formData.city.toLowerCase(),
-              area: formData.locality.trim(),
-            }),
-          });
-          const saveJson = await saveRes.json().catch(() => ({}));
-          if (!saveRes.ok) {
-            setErrorMessage(saveJson.error || "Could not save your mobile number to your profile.");
-            setIsSubmitting(false);
-            return;
-          }
-          await refreshSession();
-        } catch {
-          setErrorMessage("Network error saving your mobile number. Please retry.");
-          setIsSubmitting(false);
-          return;
-        } finally {
-          setIsSubmitting(false);
-        }
+        ...
       }
+      */
 
       setStep(2);
       window.scrollTo(0, 0);
@@ -502,7 +485,8 @@ function CompanionApplyForm() {
           order_id: orderData.orderId,
           prefill: {
             name: formData.fullName.trim(),
-            contact: `+91${phoneDigits}`,
+            ...(user?.email ? { email: user.email } : {}),
+            ...(phoneDigits.length === 10 ? { contact: `+91${phoneDigits}` } : {}),
           },
           theme: { color: "#141414" },
           handler: async (paymentResponse) => {
@@ -510,7 +494,7 @@ function CompanionApplyForm() {
               const res = await submitHostApplicationAction({
                 fullName: formData.fullName.trim(),
                 displayName: formData.displayName.trim(),
-                phone: user?.phone || `+91${phoneDigits}`,
+                phone: user?.phone || (phoneDigits.length === 10 ? `+91${phoneDigits}` : undefined),
                 gender: formData.gender,
                 age: ageNum,
                 city: formData.city,
@@ -601,128 +585,57 @@ function CompanionApplyForm() {
             <div className="border-brutal shadow-brutal-lg bg-white p-6 sm:p-10 space-y-6 animate-in fade-in">
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-1.5 border-2 border-ink bg-sunny px-3 py-1 text-xs font-black uppercase">
-                  <Phone className="h-3.5 w-3.5" />
-                  <span>Step 0 &middot; Mobile OTP Verification</span>
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Step 0 &middot; Google Verified Sign-In</span>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-ink">
-                  Verify Your Mobile Number First
+                  Continue with Google to Apply
                 </h1>
                 <p className="text-xs sm:text-sm font-medium text-ink-soft leading-relaxed">
-                  To prevent duplicate accounts and keep both your Member and Host profiles on <strong>one single verified number</strong>, verify your 10-digit mobile number via SMS OTP first.
+                  To keep your Member Wallet, Host Studio, and Escrow Payouts connected to one verified account, sign in with Google in one click first.
                 </p>
               </div>
 
-              {authError && (
-                <div className="border-2 border-danger bg-danger/10 p-3 text-xs font-bold text-danger flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{authError}</span>
-                </div>
-              )}
-
-              {!otpSent ? (
-                <form onSubmit={handleSendAuthOtp} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-black uppercase text-ink mb-1.5">
-                      Indian Mobile Number (+91)
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3.5 top-3 font-mono text-xs font-black text-ink-muted">
-                        +91
-                      </span>
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        maxLength={10}
-                        required
-                        placeholder="Enter 10-digit mobile number"
-                        value={authPhone}
-                        onChange={(e) => {
-                          setAuthPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
-                          setAuthError(null);
-                        }}
-                        className="w-full border-2 border-ink bg-paper pl-12 pr-4 py-2.5 text-sm font-mono font-bold text-ink focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isSendingOtp || authPhone.length !== 10}
-                    className="w-full border-2 border-ink bg-ink text-white py-3 text-xs font-black uppercase tracking-wider shadow-brutal btn-press disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    <span>{isSendingOtp ? "Sending SMS OTP..." : "Send Verification OTP ->"}</span>
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleVerifyAuthOtp} className="space-y-4">
-                  <div className="flex items-center justify-between border-2 border-ink bg-paper p-3 text-xs font-bold">
-                    <span>
-                      SMS OTP sent to <strong className="font-mono">+91 {authPhone}</strong>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpSent(false);
-                        setOtpCode("");
-                        setAuthError(null);
-                      }}
-                      className="text-lavender font-black underline cursor-pointer"
-                    >
-                      Change
-                    </button>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-black uppercase text-ink mb-1.5">
-                      Enter 6-Digit SMS OTP
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      required
-                      placeholder="6-digit code"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      className="w-full border-2 border-ink bg-paper py-3 text-center text-xl font-mono font-black tracking-widest text-ink focus:bg-white focus:outline-none"
-                    />
-                    <p className="mt-1.5 text-[11px] font-semibold text-ink-muted">
-                      On mobile, incoming SMS OTP auto-detects when received; on laptops, enter the 6-digit SMS code manually.
-                    </p>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isVerifyingOtp || otpCode.length !== 6}
-                    className="w-full border-2 border-ink bg-lime text-ink py-3 text-xs font-black uppercase tracking-wider shadow-brutal btn-press disabled:opacity-40 cursor-pointer"
-                  >
-                    {isVerifyingOtp ? "Verifying OTP..." : "Verify & Continue to Host Form ->"}
-                  </button>
-
-                  {resendCooldown > 0 && (
-                    <p className="text-center text-[11px] font-bold text-ink-muted">
-                      Resend available in {resendCooldown}s
-                    </p>
-                  )}
-                </form>
-              )}
-
-              <div className="relative flex items-center justify-center pt-1">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t-2 border-ink/15" />
-                </div>
-                <div className="relative bg-white px-3 text-[11px] font-black uppercase text-ink-muted tracking-wider select-none">
-                  Or sign up with email
-                </div>
-              </div>
-
-              <a
-                href="/api/auth/google?intent=host&next=/become-a-companion/apply"
-                className="w-full flex items-center justify-center gap-3 py-3 px-4 border-2 border-ink bg-white font-display text-xs sm:text-sm font-black text-ink shadow-brutal hover:bg-paper-deep/20 transition-all"
+              <button
+                type="button"
+                disabled={googleAuthLoading}
+                onClick={() => {
+                  setGoogleAuthLoading(true);
+                  window.location.href = "/api/auth/google?intent=host&next=%2Fbecome-a-companion%2Fapply";
+                }}
+                className="w-full flex items-center justify-center gap-3 py-3.5 px-4 rounded-2xl border-2 border-ink bg-sunny hover:bg-lime font-display text-sm font-black text-ink shadow-brutal hover:shadow-brutal-sm transition-all cursor-pointer disabled:opacity-75 disabled:cursor-wait"
               >
-                <span>Continue with Google / Email -&gt;</span>
-              </a>
+                {googleAuthLoading ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin text-ink shrink-0" />
+                    <span>Connecting to Google...</span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24">
+                      <path
+                        fill="#4285F4"
+                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                      />
+                    </svg>
+                    <span>Continue with Google to Apply →</span>
+                  </>
+                )}
+              </button>
+
+              {/* TODO: Re-enable SMS OTP Step 0 UI form when DLT/WhatsApp is active */}
             </div>
           ) : isSubmitted ? (
             /* SUCCESS VIEW */
@@ -816,7 +729,7 @@ function CompanionApplyForm() {
                         setErrorMessage(null);
                         setStep(2);
                       } else {
-                        setErrorMessage("Complete Step 1 (Name, 10-digit mobile number & age 18+) first.");
+                        setErrorMessage("Complete Step 1 (Full Name, City & Age 18+) first.");
                       }
                     }}
                     className={`border-2 border-ink p-2 font-black uppercase transition cursor-pointer ${step >= 2 ? "bg-lime text-ink shadow-brutal-sm" : "bg-paper text-ink/60 hover:bg-paper-deep"}`}
@@ -851,7 +764,7 @@ function CompanionApplyForm() {
                 {/* STEP 1: Verified Personal Details */}
                 {step === 1 && (
                   <div className="space-y-4 animate-in fade-in">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4">
                       <div>
                         <label className="block text-xs font-black uppercase text-ink mb-1">
                           Full Legal Name
@@ -866,59 +779,11 @@ function CompanionApplyForm() {
                         />
                       </div>
 
+                      {/* TODO: Re-enable Mobile Number (+91) input in Step 1 when DLT/WhatsApp is active
                       <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs font-black uppercase text-ink">
-                            {isPhoneOtpVerified ? "Verified Mobile Number" : hasSessionPhone ? "Registered Mobile Number" : "Mobile Number (+91)"}
-                          </label>
-                          {isPhoneOtpVerified ? (
-                            <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 rounded">
-                              OTP Verified
-                            </span>
-                          ) : hasSessionPhone ? (
-                            <span className="text-[10px] font-black uppercase text-ink bg-[#D4F7A5] border border-ink px-1.5 py-0.5 rounded">
-                              Registered
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-black uppercase text-ink bg-sunny/60 border border-ink px-1.5 py-0.5 rounded">
-                              Required
-                            </span>
-                          )}
-                        </div>
-                        <div className="relative">
-                          <span className="absolute left-3 top-2.5 font-mono text-xs font-bold text-ink-muted">
-                            +91
-                          </span>
-                          <input
-                            type="tel"
-                            inputMode="numeric"
-                            maxLength={10}
-                            required
-                            readOnly={hasSessionPhone}
-                            placeholder={hasSessionPhone ? undefined : "Enter 10-digit mobile number"}
-                            value={formData.phone}
-                            onChange={
-                              hasSessionPhone
-                                ? undefined
-                                : (e) =>
-                                    setFormData((prev) => ({
-                                      ...prev,
-                                      phone: e.target.value.replace(/\D/g, "").slice(0, 10),
-                                    }))
-                            }
-                            className={`w-full border-2 border-ink pl-12 pr-3.5 py-2.5 text-xs font-mono font-bold text-ink placeholder:text-ink/40 focus:outline-none ${
-                              hasSessionPhone
-                                ? "bg-paper-deep/50 cursor-not-allowed"
-                                : "bg-paper focus:bg-white"
-                            }`}
-                          />
-                        </div>
-                        {!hasSessionPhone && phoneDigits.length > 0 && !phoneValidation.isValid && (
-                          <p className="mt-1 text-[11px] font-bold text-danger">
-                            {phoneValidation.error}
-                          </p>
-                        )}
+                        ...
                       </div>
+                      */}
                     </div>
 
                     <div>
@@ -1407,7 +1272,7 @@ function CompanionApplyForm() {
                   {!canProceed && (
                     <p className="text-[11px] font-bold text-amber-800 bg-sunny/30 border border-ink/20 px-3 py-1.5 rounded-lg">
                       {step === 1
-                        ? "Complete your Full Name, 10-digit Mobile Number, City, and Age (18+) to continue."
+                        ? "Complete your Full Name, City, and Age (18+) to continue."
                         : step === 2
                         ? formData.bio.trim().length < 15
                           ? "Write a short bio (at least 15 characters) to continue."

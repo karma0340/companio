@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
 
     const session = await getSession();
     let userId = session?.userId;
-    let userPhone = phoneInput || session?.phone || (!isEmailInput && rawIdentifier ? rawIdentifier : "+919999999901");
+    let userPhone = phoneInput || session?.phone || (!isEmailInput && rawIdentifier ? rawIdentifier : "");
     let userEmail = session?.email || (isEmailInput ? rawIdentifier.toLowerCase() : null);
 
     // Calculate expiry date
@@ -56,9 +56,10 @@ export async function POST(req: NextRequest) {
             ...(guestName ? { name: guestName } : {}),
           },
         });
+        userPhone = user.phone || userPhone;
+        userEmail = user.email || userEmail;
       } else if (isEmailInput) {
         const cleanEmail = rawIdentifier.toLowerCase();
-        const dummyPhone = `+91${Math.floor(1000000000 + Math.random() * 9000000000)}`;
         user = await prisma.user.upsert({
           where: { email: cleanEmail },
           update: {
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
           },
           create: {
             email: cleanEmail,
-            phone: dummyPhone,
+            phone: null,
             name: guestName || "Member",
             role: "MEMBER",
             isUnlocked: true,
@@ -79,8 +80,8 @@ export async function POST(req: NextRequest) {
         });
         userId = user.id;
         userEmail = user.email;
-        userPhone = user.phone || userPhone;
-      } else {
+        userPhone = user.phone || "";
+      } else if (userPhone) {
         const cleanPhone = userPhone.replace(/[\s-]/g, "");
         const normalized = cleanPhone.startsWith("+91") ? cleanPhone : `+91${cleanPhone}`;
         user = await prisma.user.upsert({
@@ -102,6 +103,11 @@ export async function POST(req: NextRequest) {
         });
         userId = user.id;
         userPhone = user.phone || normalized;
+      } else {
+        return NextResponse.json(
+          { success: false, error: "Please Continue with Google before activating a pass." },
+          { status: 401 }
+        );
       }
 
       // 2. Update pending AccessPass or create active record

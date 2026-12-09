@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     const session = await getSession();
     if (!session?.userId && !session?.phone) {
       return NextResponse.json(
-        { error: "Your session has expired. Please sign in again with your phone number." },
+        { error: "Your session has expired. Please sign in again." },
         { status: 401 }
       );
     }

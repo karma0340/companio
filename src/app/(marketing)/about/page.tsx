@@ -8,8 +8,9 @@ import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
   title: "About Meetzy.club — India's Verified Platonic Companion Platform",
+  // Previous: builds safe, mobile OTP-verified, strictly platonic social meetups...
   description:
-    "Learn how Meetzy.club (Surat, Gujarat) builds safe, mobile OTP-verified, strictly platonic social meetups in public venues across India with escrow and 4-digit Start PIN protection.",
+    "Learn how Meetzy.club (Surat, Gujarat) builds safe, Google-verified, strictly platonic social meetups in public venues across India with escrow and 4-digit Start PIN protection.",
   path: "/about",
 });
 

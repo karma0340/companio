@@ -9,7 +9,6 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const tier = (body.tier as PassTier) || "ONE_MONTH";
-    const guestPhone = body.phone ? String(body.phone).trim() : null;
     const guestName = body.name ? String(body.name).trim() : null;
 
     const tierOption = PASS_TIER_OPTIONS.find((p) => p.tier === tier);
@@ -21,17 +20,16 @@ export async function POST(req: NextRequest) {
     let userId = session?.userId;
     const rawInput = String(body.email || body.phone || body.identifier || "").trim();
 
-    // If guest checkout with identifier, upsert user by email or phone
+    // If guest checkout with identifier, upsert user by email or phone (never generate fake dummy phones)
     if (!userId && rawInput) {
       const isEmail = rawInput.includes("@");
       try {
         if (isEmail) {
           const cleanEmail = rawInput.toLowerCase();
-          const dummyPhone = `+91${Math.floor(1000000000 + Math.random() * 9000000000)}`;
           const user = await prisma.user.upsert({
             where: { email: cleanEmail },
             update: guestName ? { name: guestName } : {},
-            create: { email: cleanEmail, phone: dummyPhone, name: guestName || "Member", role: "MEMBER" },
+            create: { email: cleanEmail, phone: null, name: guestName || "Member", role: "MEMBER" },
           });
           userId = user.id;
         } else {

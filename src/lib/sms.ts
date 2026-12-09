@@ -11,20 +11,34 @@ export interface SendSmsResult {
   isMock: boolean;
 }
 
+/* TODO: Re-enable SMS OTP when DLT/WhatsApp is active
 function cleanPhoneNumber(rawPhone: string): { tenDigit: string; e164: string } {
   const digitsOnly = rawPhone.replace(/\D/g, "");
   const tenDigit = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly;
   const e164 = `+91${tenDigit}`;
   return { tenDigit, e164 };
 }
+*/
 
 /**
  * Dispatches an OTP via Fast2SMS (or configured real SMS provider) without mock fallbacks.
+ * Temporarily paused while auth relies exclusively on Continue with Google.
  */
 export async function sendSmsOtp(
   recipientPhone: string,
   otpCode: string
 ): Promise<SendSmsResult> {
+  void recipientPhone;
+  void otpCode;
+
+  return {
+    success: false,
+    provider: "SMS_DISABLED",
+    error: "Mobile SMS verification is temporarily paused. Please Continue with Google.",
+    isMock: false,
+  };
+
+  /* TODO: Re-enable SMS OTP when DLT/WhatsApp is active
   const provider = (process.env.SMS_PROVIDER || "FAST2SMS").trim().toUpperCase();
   const apiKey = (process.env.SMS_API_KEY || "").trim();
   const { tenDigit, e164 } = cleanPhoneNumber(recipientPhone);
@@ -209,4 +223,5 @@ export async function sendSmsOtp(
     error: `Unsupported SMS provider "${provider}". Please configure SMS_PROVIDER=FAST2SMS.`,
     isMock: false,
   };
+  */
 }

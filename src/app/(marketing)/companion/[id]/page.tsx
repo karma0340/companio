@@ -194,7 +194,8 @@ export default async function CompanionProfilePage({ params }: CompanionProfileP
                     <div className="flex flex-wrap gap-2 pt-1">
                       <span className="inline-flex items-center gap-1.5 rounded-lg border-brutal-sm bg-lime px-2.5 py-1 text-xs font-black uppercase text-ink shadow-brutal-sm">
                         <ShieldCheck className="h-4 w-4" />
-                        Mobile OTP Verified
+                        {/* Previous: Mobile OTP Verified */}
+                        Google Verified
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-lg border-brutal-sm bg-sunny px-2.5 py-1 text-xs font-black uppercase text-ink shadow-brutal-sm">
                         <Camera className="h-4 w-4" />

@@ -251,11 +251,13 @@ export async function GET(request: NextRequest) {
 
     const token = signUserToken(sessionPayload, "7d");
 
-    // Enforce member onboarding if profile, gender, or phone hasn't been completed yet
+    // Enforce member onboarding if profile or gender hasn't been completed yet
+    // TODO: Re-enable SMS OTP / phone check when DLT/WhatsApp is active:
+    // (!dbUser.onboardingCompleted || !dbUser.gender || !dbUser.phone);
     const needsOnboarding =
       intent !== "host" &&
       dbUser.role === "MEMBER" &&
-      (!dbUser.onboardingCompleted || !dbUser.gender || !dbUser.phone);
+      (!dbUser.onboardingCompleted || !dbUser.gender);
 
     let destination = "/dashboard";
     if (intent === "host") {
