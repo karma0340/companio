@@ -175,6 +175,7 @@ export default async function RootLayout({
       className={`${caveat.variable} ${outfit.variable} ${bricolage.variable} ${dmSans.variable}`}
     >
       <head>
+        <meta name="facebook-domain-verification" content="ipafxic58zkb3k9f26z4jpmoe4xlfe" />
         <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
       </head>
